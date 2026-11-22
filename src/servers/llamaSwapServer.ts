@@ -2,6 +2,7 @@ import { FALLBACK_CTX } from "../constants";
 import { Mode } from "../enums/mode";
 import { RequestPolicy } from "../api/client";
 import { Status } from "../enums/status";
+import { Model } from "../models/model";
 import { Server } from "./server";
 
 /**
@@ -131,12 +132,14 @@ export class LlamaSwapServer extends Server {
    * Resolves the display name for llama-swap models, checking nested
    * llamaswap aliases first, then standard aliases, falling back to model ID.
    *
-   * @param modelId — The model ID.
+   * @param model — The model instance.
    * @returns The model display name.
    */
-  override async getModelName(modelId: string): Promise<string> {
-    const { data } = await this.fetchModels();
-    const mm = data.find((m) => m.id === modelId);
-    return mm?.meta?.llamaswap?.aliases?.[0] ?? mm?.aliases?.[0] ?? modelId;
+  override getModelName(model: Model): string {
+    return (
+      model.data.meta?.llamaswap?.aliases?.[0] ??
+      model.data.aliases?.[0] ??
+      model.id
+    );
   }
 }

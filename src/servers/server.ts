@@ -279,13 +279,11 @@ export abstract class Server {
   /**
    * Resolves the display name for a model, using the first alias or the model ID.
    *
-   * @param modelId — The model ID.
+   * @param model — The model instance.
    * @returns The model display name.
    */
-  async getModelName(modelId: string): Promise<string> {
-    const { data } = await this.fetchModels();
-    const mm = data.find((m) => m.id === modelId);
-    return mm?.aliases?.[0] ?? modelId;
+  getModelName(model: Model): string {
+    return model.data.aliases?.[0] ?? model.id;
   }
 
   /**

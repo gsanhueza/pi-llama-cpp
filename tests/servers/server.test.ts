@@ -7,6 +7,7 @@ import type { CreateMockServerOptions } from "../mocks/server";
 import { createRpcFetch } from "../mocks/rpc";
 import { createMockRpc } from "../mocks/mockRpc";
 import { Status } from "../../src/enums/status";
+import { Model } from "../../src/models/model";
 import { makeResolverStub } from "../mocks/settings";
 
 /** Per-file isolated mock RPC. */
@@ -435,18 +436,35 @@ describe("Server findOverrideForModel", () => {
 // ── Base class: getModelName ──
 
 describe("Server getModelName", () => {
-  it("should return the first alias from /v1/models", async () => {
-    mockRpc.mockResolvedValueOnce({
-      data: [{ id: "llama-3", aliases: ["llama-3-8b", "llama3"] }],
-    });
+  it("should return the first alias from /v1/models", () => {
     const server = createRpcServer();
-    expect(await server.getModelName("llama-3")).toBe("llama-3-8b");
+    const model = new Model(
+      {
+        id: "llama-3",
+        aliases: ["llama-3-8b", "llama3"],
+        tags: [],
+        object: "model",
+        owned_by: "test",
+        created: Date.now(),
+      },
+      server,
+    );
+    expect(server.getModelName(model)).toBe("llama-3-8b");
   });
 
-  it("should fall back to model id when no aliases", async () => {
-    mockRpc.mockResolvedValueOnce({ data: [{ id: "x" }] });
+  it("should fall back to model id when no aliases", () => {
     const server = createRpcServer();
-    expect(await server.getModelName("x")).toBe("x");
+    const model = new Model(
+      {
+        id: "x",
+        tags: [],
+        object: "model",
+        owned_by: "test",
+        created: Date.now(),
+      },
+      server,
+    );
+    expect(server.getModelName(model)).toBe("x");
   });
 });
 

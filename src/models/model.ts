@@ -13,7 +13,7 @@ import type { Server } from "../servers/server";
  */
 export class Model {
   constructor(
-    private readonly data: DataProperty,
+    public readonly data: DataProperty,
     public readonly server: Server,
   ) {}
 
@@ -31,9 +31,9 @@ export class Model {
     return this.data.id;
   }
 
-  /** Display name (first alias, or id as fallback). */
+  /** Display name (resolved by the server). */
   get name(): string {
-    return this.data.aliases?.[0] ?? this.data.id;
+    return this.server.getModelName(this);
   }
 
   /** Server URL this model belongs to. */

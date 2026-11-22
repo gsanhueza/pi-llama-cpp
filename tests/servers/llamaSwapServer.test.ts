@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FALLBACK_CTX } from "../../src/constants";
 import { Status } from "../../src/enums/status";
+import { Model } from "../../src/models/model";
 import { LlamaSwapServer } from "../../src/servers/llamaSwapServer";
 import { createRpcFetch } from "../mocks/rpc";
 import { createMockRpc } from "../mocks/mockRpc";
@@ -216,50 +217,52 @@ describe("LlamaSwapServer", () => {
   });
 
   describe("getModelName", () => {
-    it("should use llamaswap nested aliases", async () => {
-      mockRpc.mockResolvedValueOnce({
-        data: [
-          {
-            id: "test-model",
-            meta: {
-              llamaswap: { aliases: ["my-alias"] },
-            },
-            aliases: ["fallback"],
-          },
-        ],
-      });
-
+    it("should use llamaswap nested aliases", () => {
       const server = createServer();
-      const name = await server.getModelName("test-model");
-
-      expect(name).toBe("my-alias");
+      const model = new Model(
+        {
+          id: "test-model",
+          meta: { llamaswap: { aliases: ["my-alias"], type: "proxy" } } as any,
+          aliases: ["fallback"],
+          tags: [],
+          object: "model",
+          owned_by: "test",
+          created: Date.now(),
+        },
+        server,
+      );
+      expect(server.getModelName(model)).toBe("my-alias");
     });
 
-    it("should fall back to standard aliases", async () => {
-      mockRpc.mockResolvedValueOnce({
-        data: [
-          {
-            id: "test-model",
-            aliases: ["my-alias"],
-          },
-        ],
-      });
-
+    it("should fall back to standard aliases", () => {
       const server = createServer();
-      const name = await server.getModelName("test-model");
-
-      expect(name).toBe("my-alias");
+      const model = new Model(
+        {
+          id: "test-model",
+          aliases: ["my-alias"],
+          tags: [],
+          object: "model",
+          owned_by: "test",
+          created: Date.now(),
+        },
+        server,
+      );
+      expect(server.getModelName(model)).toBe("my-alias");
     });
 
-    it("should fall back to model id", async () => {
-      mockRpc.mockResolvedValueOnce({
-        data: [{ id: "test-model" }],
-      });
-
+    it("should fall back to model id", () => {
       const server = createServer();
-      const name = await server.getModelName("test-model");
-
-      expect(name).toBe("test-model");
+      const model = new Model(
+        {
+          id: "test-model",
+          tags: [],
+          object: "model",
+          owned_by: "test",
+          created: Date.now(),
+        },
+        server,
+      );
+      expect(server.getModelName(model)).toBe("test-model");
     });
   });
 
