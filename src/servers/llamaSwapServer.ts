@@ -129,6 +129,25 @@ export class LlamaSwapServer extends Server {
   }
 
   /**
+   * llama-swap's /props endpoint triggers model loads as a side effect,
+   * and it does not provide reasoning_effort_levels in chat_template_caps.
+   * Return the static fallback to avoid probing every model at boot.
+   *
+   * @param _modelId — Ignored.
+   * @returns The default thinking level map.
+   */
+  override getThinkingLevelMap(
+    _modelId: string,
+  ): Promise<Record<string, string | null>> {
+    const levels = ["minimal", "low", "medium", "high", "xhigh", "max"];
+    const map: Record<string, string | null> = {};
+    for (const level of levels) {
+      map[level] = level;
+    }
+    return Promise.resolve(map);
+  }
+
+  /**
    * Resolves the display name for llama-swap models, checking nested
    * llamaswap aliases first, then standard aliases, falling back to model ID.
    *
