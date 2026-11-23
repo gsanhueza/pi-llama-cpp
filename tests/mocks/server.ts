@@ -7,7 +7,7 @@ import { PollingTimeoutSettingsItem } from "../../src/settings/items/pollingTime
 import { ServerTimeoutSettingsItem } from "../../src/settings/items/serverTimeout";
 import type { ServerSettingsResolver } from "../../src/interfaces/server";
 import type { ServerOptions } from "../../src/interfaces/server";
-import { SSEManager } from "../../src/sse/manager";
+import { LlamaServerChannel } from "../../src/sse/llamaServerChannel";
 import { makeResolverStub } from "./settings";
 import { Model } from "../../src/models/model";
 import { SingleServer } from "../../src/servers/singleServer";
@@ -97,13 +97,17 @@ export const createMockServer = (
     apiClient,
   );
   if (models) server.models.push(...models);
-  // Create an SSEManager so `server.sse` is available for tests
+  // Create an LlamaServerChannel so `server.sse` is available for tests
   // that call `probeSSE()` etc. — initialize() would do this in real code.
-  const sseManager = new SSEManager(server, effectiveResolver, apiClient);
+  const sseChannel = new LlamaServerChannel(
+    options?.baseUrl ?? defaultBaseUrl(),
+    apiClient,
+    effectiveResolver,
+  );
   if (sse) {
-    sseManager.disconnect = sse.disconnect;
+    sseChannel.disconnect = sse.disconnect;
   }
-  server.sse = sseManager;
+  server.sse = sseChannel;
   // Stub initialize to a no-op so seeded models aren't overwritten by
   // network fetches — tests that need the real flow pass an override.
   server.initialize = overrides?.initialize ?? (async () => {});

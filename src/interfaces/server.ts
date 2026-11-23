@@ -1,7 +1,7 @@
 import type { ModelOverride } from "./settings";
 
 /**
- * Minimal settings resolver for {@link Server}, `SSEManager`, and
+ * Minimal settings resolver for {@link Server}, `LlamaServerChannel`, and
  * `Model`. Decouples all components from `SettingsService` —
  * consumers depend on this interface, not on the settings service.
  * Implemented by `SettingsService`.

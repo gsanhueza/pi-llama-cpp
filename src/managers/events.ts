@@ -22,7 +22,6 @@ import type { SettingsService } from "../settings/settings";
 import { Model } from "../models/model";
 import { ServerManager } from "./server";
 import { InflightTracker } from "./inflightTracker";
-import { SSEClient } from "../sse/client";
 
 export class EventManager {
   constructor(
@@ -110,12 +109,14 @@ export class EventManager {
   }
 
   /**
-   * Disconnects all SSE clients on session shutdown.
-   * Covers orphaned clients from re-scans that the ServerManager
+   * Disconnects all SSE connections on session shutdown.
+   * Covers orphaned connections from re-scans that the ServerManager
    * no longer tracks.
    */
   onSessionShutdown(): void {
-    SSEClient.disconnectAll();
+    for (const server of this.serverManager.servers) {
+      server.sse?.disconnect();
+    }
   }
 
   /**
@@ -246,14 +247,15 @@ export class EventManager {
     this.inflightTracker.inflightModels.add(model);
 
     const server = this.serverManager.getServer(model);
-    const hasSSE = server?.sseManager && (await server.sseManager.probeSSE());
+    const sse = server?.sse;
+    const hasSSE = sse && (await sse.probeSSE());
     let cleanupProgress = () => {};
     let heartbeat: ReturnType<typeof setInterval> | null = null;
 
     if (hasSSE) {
       // Initial notification + SSE progress events
       ctx.ui.notify(loadingModelPolling(model.name, 0), "info");
-      cleanupProgress = server.sseManager.subscribeToProgress(
+      cleanupProgress = sse.subscribeToProgress(
         model.id,
         (percentage, stage) => {
           ctx.ui.notify(

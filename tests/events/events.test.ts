@@ -525,7 +525,7 @@ describe("EventManager.loadWithFeedback with SSE", () => {
       }),
     ]);
     // Make probeSSE return true so the SSE path is taken
-    vi.spyOn(server.sseManager!, "probeSSE").mockResolvedValue(true);
+    vi.spyOn(server.sse!, "probeSSE").mockResolvedValue(true);
 
     const eventManager = createEventManager(server);
     const ctx = createMockCtx();
@@ -700,8 +700,8 @@ describe("loadWithFeedback SSE progress with stage", () => {
         load: vi.fn().mockResolvedValue(undefined),
       }),
     ]);
-    vi.spyOn(server.sseManager!, "probeSSE").mockResolvedValue(true);
-    vi.spyOn(server.sseManager!, "subscribeToProgress").mockImplementation(
+    vi.spyOn(server.sse!, "probeSSE").mockResolvedValue(true);
+    vi.spyOn(server.sse!, "subscribeToProgress").mockImplementation(
       (_modelId, callback) => {
         callback(50, "text_model");
         return () => {};

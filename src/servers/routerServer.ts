@@ -52,11 +52,10 @@ export class RouterServer extends Server {
     await this.postRequest("load", modelId);
 
     // SSE or polling fallback
-    const sse = this.sseManager;
-    if (sse && (await sse.probeSSE())) {
+    if (this.sse && (await this.sse.probeSSE())) {
       try {
         const { status: sseStatus, exit_code } =
-          await sse.subscribeToStatus(modelId);
+          await this.sse.subscribeToStatus(modelId);
         if (
           sseStatus === "failed" ||
           (sseStatus === "unloaded" && exit_code !== 0)
@@ -103,10 +102,9 @@ export class RouterServer extends Server {
     if (status !== Status.LOADED && status !== Status.SLEEPING) return;
 
     // Pre-subscribe before the POST so the terminal event can't be missed.
-    const sse = this.sseManager;
     let sseWait: Promise<{ status: string; exit_code?: number }> | null = null;
-    if (sse && (await sse.probeSSE())) {
-      sseWait = sse.subscribeToStatus(modelId);
+    if (this.sse && (await this.sse.probeSSE())) {
+      sseWait = this.sse.subscribeToStatus(modelId);
       // If the subscription is abandoned (e.g. the POST fails), swallow its
       // eventual rejection so it can't surface as unhandled.
       sseWait.catch(() => {});

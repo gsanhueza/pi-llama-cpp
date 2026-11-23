@@ -19,7 +19,7 @@ import type {
 } from "../interfaces/server";
 import type { ModelOverride } from "../interfaces/settings";
 import { Model } from "../models/model";
-import { SSEManager } from "../sse/manager";
+import { LlamaServerChannel } from "../sse/llamaServerChannel";
 import { detectMode } from "../utils/detectMode";
 import { ServerIds } from "../utils/serverIds";
 
@@ -30,7 +30,7 @@ import { ServerIds } from "../utils/serverIds";
  */
 export abstract class Server {
   readonly models: Model[] = [];
-  sse?: SSEManager;
+  sse?: LlamaServerChannel;
 
   constructor(
     protected readonly resolver: ServerSettingsResolver,
@@ -57,26 +57,6 @@ export abstract class Server {
     return baseUrl.endsWith(ENDPOINT_PREFIX)
       ? baseUrl
       : `${baseUrl}${ENDPOINT_PREFIX}`;
-  }
-
-  /**
-   * Provides access to the SSE manager for direct subscriptions.
-   * Only available after {@link initialize} has been called.
-   */
-  get sseManager():
-    | {
-        probeSSE(): Promise<boolean>;
-        disconnect(): void;
-        subscribeToStatus(
-          modelId: string,
-        ): Promise<{ status: string; exit_code?: number }>;
-        subscribeToProgress(
-          modelId: string,
-          onProgress: (percentage: number, stage?: string) => void,
-        ): () => void;
-      }
-    | undefined {
-    return this.sse;
   }
 
   /**
@@ -125,7 +105,11 @@ export abstract class Server {
    */
   async initialize(): Promise<void> {
     this.sse?.disconnect();
-    this.sse = new SSEManager(this, this.resolver, this.apiClient);
+    this.sse = new LlamaServerChannel(
+      this.baseUrl,
+      this.apiClient,
+      this.resolver,
+    );
 
     const { data } = await this.fetchModels();
     const props = await this.fetchServerProps().catch(

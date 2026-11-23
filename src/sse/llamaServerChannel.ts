@@ -1,7 +1,6 @@
 import type { ServerSettingsResolver } from "../interfaces/server";
-import type { Server } from "../servers/server";
 import { ApiClient } from "../api/client";
-import { SSEClient } from "./client";
+import { SSEConnection } from "./connection";
 import {
   DownloadProgressData,
   ProgressData,
@@ -13,38 +12,33 @@ import {
 } from "./types";
 
 /**
- * Manages SSE connections and event routing for a single llama-server instance.
+ * SSE channel for llama-server's `/models/sse` endpoint.
  *
- * Handles:
- * - Shared SSE connection
- * - Model-based event subscription with callback aggregation
- * - Progress parsing and callback dispatch
+ * Creates and owns a single `SSEConnection`, parses llama-server events
+ * (`status_change`, `download_progress`), and provides model-based
+ * subscriptions for progress and status tracking.
  */
-export class SSEManager {
-  private sseClient: SSEClient | null = null;
-  private sseSubscribers: Map<string, SSECleanup> = new Map();
+export class LlamaServerChannel {
+  private connection: SSEConnection | null = null;
   private modelCallbacks: Map<string, SSECallback[]> = new Map();
   private sseSupported: boolean | null = null;
 
   constructor(
-    private readonly server: Server,
-    private readonly resolver: ServerSettingsResolver,
+    private readonly baseUrl: string,
     private readonly apiClient: ApiClient,
-    sseClient?: SSEClient,
-  ) {
-    this.sseClient = sseClient ?? null;
-  }
+    private readonly resolver: ServerSettingsResolver,
+  ) {}
 
   /**
    * The SSE endpoint URL.
    */
   private get sseEndpoint(): string {
-    return `${this.server.baseUrl}/models/sse`;
+    return `${this.baseUrl}/models/sse`;
   }
 
   /**
    * Probes the SSE endpoint to check if it's supported.
-   * Result is cached for the lifetime of the manager.
+   * Result is cached for the lifetime of the channel.
    * Respects the `enableSSE` setting to force polling fallback.
    *
    * @returns true if SSE is supported
@@ -62,7 +56,7 @@ export class SSEManager {
         response.ok &&
         !!response.headers.get("content-type")?.includes("text/event-stream");
       // Consume the body so the server knows we're done — prevents a lingering
-      // unread stream on the wire (the SSEClient path consumes the body normally).
+      // unread stream on the wire (the SSEConnection path consumes the body normally).
       await response.body?.cancel();
     } catch {
       this.sseSupported = false;
@@ -73,8 +67,8 @@ export class SSEManager {
 
   /**
    * Subscribes to SSE events for a specific model.
-   * Uses a shared SSE connection per server.
-   * Aggregates multiple callbacks into one SSEClient subscription.
+   * Creates a shared connection if not already created.
+   * Aggregates multiple callbacks into one subscription.
    *
    * @param modelId - The model ID to subscribe to
    * @param callback - Callback to receive SSE events
@@ -89,16 +83,17 @@ export class SSEManager {
     callbacks.push(callback);
     this.modelCallbacks.set(modelId, callbacks);
 
-    // Create SSE client if not already created
-    this.sseClient ??= new SSEClient(this.sseEndpoint, this.apiClient);
-
-    // Subscribe a single dispatching callback to the SSE client
-    if (!this.sseSubscribers.has(modelId)) {
-      const dispatch = (event: SSEEvent) => {
-        for (const cb of callbacks) cb(event);
-      };
-      const cleanup = this.sseClient.subscribe(modelId, dispatch);
-      this.sseSubscribers.set(modelId, cleanup);
+    // Create SSE connection if not already created
+    if (!this.connection) {
+      this.connection = new SSEConnection(this.apiClient);
+      this.connection.connect(this.sseEndpoint, (data: unknown) => {
+        const event: SSEEvent = {
+          event: (data as SSEEvent).event ?? "unknown",
+          model: (data as SSEEvent).model ?? "*",
+          data: (data as SSEEvent).data,
+        };
+        this.dispatch(event);
+      });
     }
 
     return () => {
@@ -108,12 +103,26 @@ export class SSEManager {
         if (idx !== -1) list.splice(idx, 1);
         if (list.length === 0) {
           this.modelCallbacks.delete(modelId);
-          const cleanup = this.sseSubscribers.get(modelId);
-          if (cleanup) cleanup();
-          this.sseSubscribers.delete(modelId);
         }
       }
     };
+  }
+
+  /**
+   * Dispatches an SSE event to all matching subscribers.
+   */
+  private dispatch(event: SSEEvent): void {
+    // Dispatch to model-specific subscriber
+    const modelCallback = this.modelCallbacks.get(event.model);
+    if (modelCallback) {
+      for (const cb of modelCallback) cb(event);
+    }
+
+    // Also dispatch to wildcard subscriber if present
+    const wildcardCallback = this.modelCallbacks.get("*");
+    if (wildcardCallback && event.model !== "*") {
+      for (const cb of wildcardCallback) cb(event);
+    }
   }
 
   /**
@@ -192,7 +201,7 @@ export class SSEManager {
       });
 
       // Reject immediately if the connection fails before any event is received
-      this.sseClient?.setOnConnectFailed(() => {
+      this.connection?.setOnConnectFailed(() => {
         clearTimeout(timeout);
         reject(new Error(`SSE connection failed for model: ${modelId}`));
       });
@@ -200,17 +209,13 @@ export class SSEManager {
   }
 
   /**
-   * Disconnects the SSE client and cleans up all subscriptions.
+   * Disconnects the SSE connection and cleans up all subscriptions.
    */
   disconnect(): void {
-    for (const cleanup of this.sseSubscribers.values()) {
-      cleanup();
-    }
-    this.sseSubscribers.clear();
     this.modelCallbacks.clear();
-    if (this.sseClient) {
-      this.sseClient.disconnect();
-      this.sseClient = null;
+    if (this.connection) {
+      this.connection.disconnect();
+      this.connection = null;
     }
   }
 }

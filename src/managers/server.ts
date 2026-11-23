@@ -256,7 +256,7 @@ export class ServerManager {
       }
       // Always disconnect the SSE manager — the Server object is replaced
       // even if the provider ID survived the scan.
-      old.sseManager?.disconnect();
+      old.sse?.disconnect();
     }
   }
 
