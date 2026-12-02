@@ -78,6 +78,12 @@ export class ModelsMenu {
 
     // Action: Switch
     if (action === Action.SWITCH) {
+      const status = await model.getStatus();
+
+      // A model that is already loading when switching can now add feedback
+      if (status === Status.LOADING)
+        return this.eventManager.loadWithFeedback(model, ctx, pi);
+
       const { serverId } = model;
       const piModel = ctx.modelRegistry.find(serverId, model.id);
       if (!piModel)
@@ -179,7 +185,7 @@ export class ModelsMenu {
       [Status.LOADED]: [Mode.ROUTER, Mode.LLAMASWAP].includes(model.server.mode)
         ? [Action.SWITCH, Action.UNLOAD, Action.RELOAD, ...base]
         : [Action.SWITCH, Action.RELOAD, ...base],
-      [Status.LOADING]: [...base],
+      [Status.LOADING]: [Action.SWITCH, ...base],
       [Status.FAILED]: [Action.RETRY, ...base],
       [Status.SLEEPING]:
         model.server.mode === Mode.ROUTER
