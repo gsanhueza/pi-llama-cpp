@@ -255,9 +255,19 @@ export class EventManager {
     if (hasSSE) {
       // Initial notification + SSE progress events
       ctx.ui.notify(loadingModelPolling(model.name, 0), "info");
+      // Heartbeat: show elapsed time until the first SSE progress event arrives.
+      // Bridges the gap caused by async SSE connection setup and server-side
+      // delays before the first status_change event is emitted.
+      const startedAt = Date.now();
+      const interval = await this.settings.resolvePollingInterval();
+      heartbeat = setInterval(() => {
+        const seconds = Math.round((Date.now() - startedAt) / 1000);
+        ctx.ui.notify(loadingModelPolling(model.name, seconds), "info");
+      }, interval);
       cleanupProgress = sse.subscribeToProgress(
         model.id,
         (percentage, stage) => {
+          clearInterval(heartbeat ?? 0);
           ctx.ui.notify(
             loadingModelProgress(model.name, percentage, stage),
             "info",
