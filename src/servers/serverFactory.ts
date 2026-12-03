@@ -73,21 +73,23 @@ export class ServerFactory {
         ),
     });
 
-    const [health, auth, props] = await Promise.allSettled([
-      apiClient.get<number>("/health", timeout, RequestPolicy.Status),
-      apiClient.get<ModelsEndpoint>("/v1/models", timeout),
-      apiClient.get<PropsEndpoint>("/props?autoload=false", timeout),
-    ]);
-
-    // Health probe
-    if (health.status === "rejected") {
+    // Phase 1 — cheap health gate. Dead hosts fail fast, leaving live hosts unstarved.
+    try {
+      await apiClient.get<number>("/health", timeout, RequestPolicy.Status);
+    } catch (err) {
       return {
         server: null,
-        status: Server.isTimeout(health.reason)
+        status: Server.isTimeout(err)
           ? ServerStatus.TIMEOUT
           : ServerStatus.UNREACHABLE,
       };
     }
+
+    // Phase 2 — auth + props, only once the server proves alive.
+    const [auth, props] = await Promise.allSettled([
+      apiClient.get<ModelsEndpoint>("/v1/models", timeout),
+      apiClient.get<PropsEndpoint>("/props?autoload=false", timeout),
+    ]);
 
     // Auth probe (always required)
     if (

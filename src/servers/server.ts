@@ -143,11 +143,6 @@ export abstract class Server {
     client: ApiClient,
     timeout: number,
   ): Promise<ServerStatus> {
-    const [health, auth] = await Promise.allSettled([
-      client.get<number>("/health", timeout, RequestPolicy.Status),
-      client.get(`${ENDPOINT_PREFIX}/models`, timeout),
-    ]);
-
     const classify = (reason: unknown): ServerStatus => {
       if (reason instanceof ApiError && reason.type === "authentication")
         return ServerStatus.UNAUTHORIZED;
@@ -156,11 +151,21 @@ export abstract class Server {
         : ServerStatus.UNREACHABLE;
     };
 
-    if (health.status === "rejected") return classify(health.reason);
-    if (health.value !== 200) return ServerStatus.UNREACHABLE;
-    if (auth.status === "rejected") return classify(auth.reason);
+    try {
+      // Health gate first: dead hosts fail fast, leaving live hosts unstarved.
+      const healthStatus = await client.get<number>(
+        "/health",
+        timeout,
+        RequestPolicy.Status,
+      );
+      if (healthStatus !== 200) return ServerStatus.UNREACHABLE;
 
-    return ServerStatus.READY;
+      // Auth probe only after health passes.
+      await client.get(`${ENDPOINT_PREFIX}/models`, timeout);
+      return ServerStatus.READY;
+    } catch (err) {
+      return classify(err);
+    }
   }
 
   /**
