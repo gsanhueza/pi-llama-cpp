@@ -11,6 +11,7 @@ import type { ServerManager } from "../server";
 import type { EventManager } from "../events";
 import { BaseMenu } from "./base";
 import { Status } from "../../enums/status";
+import { supportsModelLifecycle } from "../../utils/lifecycle";
 
 /**
  * Reloads all loaded/sleeping models (unload → load).
@@ -34,7 +35,10 @@ export class ReloadMenu extends BaseMenu {
     ctx.ui.notify(reloadingAllModels(), "info");
     const models = await this.serverManager.getAllModels();
 
-    // Filter to only loaded or sleeping models
+    // Filter to only loaded or sleeping models of servers that can actually
+    // unload them: single/legacy servers load their model at startup and
+    // their `unloadModel` is a no-op, so reloading them would report success
+    // without doing anything.
     const reloadable = (
       await Promise.all(
         models.map(async (m) => ({
@@ -44,7 +48,9 @@ export class ReloadMenu extends BaseMenu {
       )
     )
       .filter(
-        ({ status }) => status === Status.LOADED || status === Status.SLEEPING,
+        ({ model, status }) =>
+          (status === Status.LOADED || status === Status.SLEEPING) &&
+          supportsModelLifecycle(model.server.mode),
       )
       .map(({ model }) => model);
 

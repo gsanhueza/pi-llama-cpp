@@ -294,3 +294,45 @@ describe("ModelsMenu.show - Cancel action", () => {
     expect(mockEventManager.loadWithFeedback).not.toHaveBeenCalled();
   });
 });
+
+describe("ModelsMenu.getActionsForModel", () => {
+  const makeModel = (mode: Mode, status: Status) =>
+    ({
+      name: "test-model",
+      id: "test-model-id",
+      serverId: "test-provider",
+      serverUrl: "http://127.0.0.1:9931",
+      server: { mode },
+      getStatus: vi.fn().mockResolvedValue(status),
+      getLabel: vi.fn().mockResolvedValue("test-model"),
+    }) as unknown as Model;
+
+  const getActions = (mode: Mode, status: Status) =>
+    (menu as any).getActionsForModel(makeModel(mode, status));
+
+  it.each([Mode.SINGLE, Mode.LEGACY])(
+    "should not offer Unload or Reload for %s servers",
+    async (mode) => {
+      for (const status of [Status.LOADED, Status.SLEEPING]) {
+        const actions = await getActions(mode, status);
+
+        expect(actions).not.toContain(Action.UNLOAD);
+        expect(actions).not.toContain(Action.RELOAD);
+        expect(actions).toContain(Action.SWITCH);
+      }
+    },
+  );
+
+  it.each([Mode.ROUTER, Mode.LLAMASWAP])(
+    "should offer Unload and Reload for %s servers",
+    async (mode) => {
+      for (const status of [Status.LOADED, Status.SLEEPING]) {
+        const actions = await getActions(mode, status);
+
+        expect(actions).toEqual(
+          expect.arrayContaining([Action.SWITCH, Action.UNLOAD, Action.RELOAD]),
+        );
+      }
+    },
+  );
+});

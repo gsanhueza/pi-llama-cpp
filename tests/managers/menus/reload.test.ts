@@ -8,6 +8,7 @@ import { makeSettingsStub } from "../../mocks/settings";
 import { createMockCtx, createMockPi } from "../../mocks/context";
 import { createMockServer } from "../../mocks/server";
 import { createMockModel } from "../../mocks/model";
+import { Mode } from "../../../src/enums/mode";
 import { Status } from "../../../src/enums/status";
 
 describe("ReloadMenu", () => {
@@ -69,4 +70,28 @@ describe("ReloadMenu", () => {
     );
     expect(updateSpy).toHaveBeenCalled();
   });
+
+  it.each([Mode.SINGLE, Mode.LEGACY])(
+    "skips loaded models on %s servers",
+    async (mode) => {
+      const { manager, eventManager } = createManager([
+        createMockModel("model-a", {
+          getStatus: vi.fn().mockResolvedValue(Status.LOADED),
+          server: { mode } as any,
+        }),
+      ]);
+
+      vi.spyOn(manager, "update").mockResolvedValue(undefined);
+      const reloadSpy = vi.spyOn(eventManager, "reloadModel");
+
+      const menu = new ReloadMenu(manager, eventManager);
+      await menu.show(ctx, pi);
+
+      expect(ctx.ui.notify).toHaveBeenCalledWith(
+        expect.stringContaining("No loaded or sleeping models"),
+        "info",
+      );
+      expect(reloadSpy).not.toHaveBeenCalled();
+    },
+  );
 });

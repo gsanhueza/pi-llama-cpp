@@ -76,4 +76,14 @@ describe("SingleServer", () => {
       expect(ctx).toBe(65536);
     });
   });
+
+  describe("unloadModel", () => {
+    it("should be a no-op and never contact the server", async () => {
+      const server = createServer();
+
+      await server.unloadModel("test-model");
+
+      expect(mockRpc).not.toHaveBeenCalled();
+    });
+  });
 });

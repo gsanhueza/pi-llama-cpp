@@ -7,10 +7,20 @@ import { Server } from "./server";
  *
  * Detects capabilities from `/props` with a fallback to `/v1/models`,
  * resolves context size from `/v1/models` meta, and uses the standard
- * `/props` endpoint for status.
+ * `/props` endpoint for status. Unloading is not supported (no-op).
  */
 export class SingleServer extends Server {
   override mode: Mode = Mode.SINGLE;
+
+  /**
+   * Unloading is a no-op: the single model is loaded by the server process
+   * itself at startup, so `/models/unload` does not exist here (it's a
+   * router-only lifecycle endpoint) and the model cannot be released without
+   * stopping the server. Trying anyway would POST an unknown route and then
+   * poll until `pollingTimeout` before failing, which `/models unload`
+   * discards silently.
+   */
+  override async unloadModel(_modelId: string): Promise<void> {}
 
   /**
    * Resolves context size from `/v1/models` meta n_ctx.

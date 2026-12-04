@@ -6,7 +6,7 @@ A [Pi Coding Agent](https://pi.dev/) extension that connects to multiple [llama.
 
 - **Auto-detect models** — discovers all models across all connected servers
 - **Multiple server support** — connect to multiple llama.cpp servers simultaneously via `llamaSettings.servers` or semicolon-separated URLs
-- **Live status indicators** — see which models are loaded, loading, failed, sleeping, or unloaded with color-coded icons
+- **Live status indicators** — see which models are loaded, loading, failed, sleeping, unloaded, or unmanaged with color-coded icons
 - **Load / unload / switch** — manage models directly from the Pi command palette
 - **Server mode support** — works with router, single, legacy, and llama-swap server configurations
 - **Image capabilities detection** — detects multimodal models automatically
@@ -20,13 +20,13 @@ A [Pi Coding Agent](https://pi.dev/) extension that connects to multiple [llama.
 
 ## Installation
 
-This package is a Pi extension. Install it with
+This package is a Pi extension. Install the release version with
 
 ```bash
 pi install npm:pi-llama-cpp
 ```
 
-or
+or the development version with
 
 ```bash
 pi install https://github.com/gsanhueza/pi-llama-cpp
@@ -73,7 +73,7 @@ Use this when your server runs multiple models via `--models-preset`. This is th
 - **Setup:** `llama-server --models-preset path/to/presets.ini ...`
 - **Context size:** When loaded, reads `meta.n_ctx` from `/v1/models`; when not loaded, reads `--ctx-size` and/or `--fit-ctx` from server arguments (or presets.ini)
 - **Features:** Full model lifecycle management — load, unload, switch
-- **`/models unload`:** Available (unloads all loaded models)
+- **`/models unload`:** Supported — unloads all loaded models of this server
 
 ### Single mode
 
@@ -82,6 +82,7 @@ Use this when your server runs a single model via `--model`.
 - **Setup:** `llama-server --model path/to/model.gguf ...`
 - **Context size:** Reads `meta.n_ctx` from `/v1/models`
 - **Features:** Load and switch only — unload is not available (only one model on the server)
+- **`/models unload`:** No-op — this server loaded its model at startup and can only release it by stopping the process, so the command skips it
 
 ### Legacy mode
 
@@ -90,6 +91,7 @@ Use this for servers similar to [ik_llama.cpp](https://github.com/ikawrakow/ik_l
 - **Setup:** `llama-server --model path/to/model.gguf ...`
 - **Context size**: Reads `max_model_len` from `/v1/models`, falling back to `n_ctx` from `/props`
 - **Features:** Load and switch only — unload is not available (only one model on the server)
+- **`/models unload`:** No-op — same as single mode: the model is loaded by the server process and cannot be unloaded
 
 ### Llama-swap mode
 
@@ -98,6 +100,7 @@ Use this when pointing at a running [llama-swap](https://github.com/mostlygeek/l
 - **Setup:** `llama-swap -config path/to/llama-swap.yaml --listen <host>:<port> ...`
 - **Context size:** Reads `meta.n_ctx` from the llama-swap server via `/v1/models`. Falls back to the override or the default (128,000 tokens) for peer models, since llama-swap does not expose peer model metadata. Add a `contextSize` override if you need a specific value.
 - **Features:** Load/unload for local models, switch for peer models
+- **`/models unload`:** Unloads all local models; peer models are skipped
 - **Peer models:** Remote models from other llama-swap instances or bare llama.cpp servers. They show with a 🟣 (unmanaged) status and only support **Switch** (no load/unload), since llama-swap does not manage their lifecycle and does not expose a way to control it.
 
 ## Configuration
@@ -359,16 +362,16 @@ You can also store a variable in `~/.pi/agent/auth.json` (the same place as an A
 
 ### Commands
 
-| Command             | Description                                                                             |
-| ------------------- | --------------------------------------------------------------------------------------- |
-| `/models`           | Browse your models with live status. Select a model to load, switch, or unload it.      |
-| `/models info`      | Show detailed information for all available models at once.                             |
-| `/models unload`    | Unload all loaded models at once.                                                       |
-| `/models reload`    | Reload all loaded and sleeping models (unload → load).                                  |
-| `/models rush`      | Skip thinking process for loaded reasoning models with an active completion.            |
-| `/models settings`  | Open a menu to edit the scalar `llamaSettings` fields.                                  |
-| `/models servers`   | Add, edit or remove llama.cpp server URLs via a TUI editor.                             |
-| `/models overrides` | Edit per-server model overrides (`llamaSettings.servers[].overrides`) via a TUI editor. |
+| Command             | Description                                                                               |
+| ------------------- | ----------------------------------------------------------------------------------------- |
+| `/models`           | Browse your models with live status. Select a model to load, switch, or unload it.        |
+| `/models info`      | Show detailed information for all available models at once.                               |
+| `/models unload`    | Unload all loaded models. Single/legacy servers are skipped.                              |
+| `/models reload`    | Reload all loaded and sleeping models (unload → load). Single/legacy servers are skipped. |
+| `/models rush`      | Skip thinking process for loaded reasoning models with an active completion.              |
+| `/models settings`  | Open a menu to edit the scalar `llamaSettings` fields.                                    |
+| `/models servers`   | Add, edit or remove llama.cpp server URLs via a TUI editor.                               |
+| `/models overrides` | Edit per-server model overrides (`llamaSettings.servers[].overrides`) via a TUI editor.   |
 
 #### Model sorting
 
@@ -388,14 +391,15 @@ Servers maintain their order from `llamaSettings`; sorting applies **within each
 When browsing models via the `/models` command, you can:
 
 - **Load & switch** — Load an unloaded model and switch to it
-- **Switch model** — Switch to a model that is already loaded
+- **Load only** — Load an unloaded model without switching to it
+- **Switch model** — Switch to a model that is either loading or already loaded.
 - **Unload** — Unload a loaded model to free memory
-- **Reload** — Reload a loaded or sleeping model (unload → load)
+- **Reload** — Reload a loaded or sleeping model (unload → load). Not offered on single/legacy servers, which cannot unload their model
 - **Retry** — Retry loading a failed model
 - **Info** — View model details (ID, capabilities, context size)
-- **Cancel** — Cancel the current operation
+- **Cancel** — Leave the menu without performing an action
 
-> **Note:** Unload operations display progress notifications (similar to loading) so you can track the operation in real time.
+> **Note:** Unloading reports a start (`Unloading <name>...`) and an end (`Unloaded <name>`) notification, but no percentage progress — unlike loading, llama-server does not stream unload progress, so the extension waits for the terminal status (via SSE when available, otherwise polling) and then notifies.
 
 ### Thinking Budgets
 
@@ -653,7 +657,7 @@ You can disable this behavior by setting `reactToModelSelect` to `false` in `lla
 
 ### Loading Models
 
-When you trigger a load, switch, or retry action, the extension uses SSE (Server-Sent Events) to receive real-time progress updates from the server. If SSE is not available, it falls back to polling (every **500 ms**, configurable via `pollingInterval`).
+When you trigger a load, switch, or retry action, the extension uses SSE (Server-Sent Events) to receive real-time progress updates from the server. Until the first SSE event arrives, elapsed-time notifications are emitted every `pollingInterval` so the operation keeps showing activity. If SSE is not available, it falls back to polling (every **500 ms**, configurable via `pollingInterval`).
 
 If loading takes longer than **60 seconds** (configurable via `pollingTimeout`), the operation times out with an error.
 

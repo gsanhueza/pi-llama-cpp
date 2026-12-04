@@ -7,10 +7,19 @@ import { Server } from "./server";
  *
  * Resolves context size from `/props` (n_ctx) and `/v1/models`
  * (max_model_len), falling back to the legacy single-server path
- * for capabilities.
+ * for capabilities. Unloading is not supported (no-op).
  */
 export class LegacyServer extends Server {
   override mode: Mode = Mode.LEGACY;
+
+  /**
+   * Unloading is a no-op: the model is loaded by the server process itself at
+   * startup, so a legacy server has no unload lifecycle to speak of (the
+   * router-only `/models/unload` route is not implemented). Trying anyway
+   * would POST an unknown route and then poll until `pollingTimeout` before
+   * failing, which `/models unload` discards silently.
+   */
+  override async unloadModel(_modelId: string): Promise<void> {}
 
   /**
    * Resolves capabilities using `/props` with a legacy fallback to

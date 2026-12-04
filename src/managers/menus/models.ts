@@ -5,9 +5,9 @@ import type {
 import { PROVIDER_NAME } from "../../constants";
 import { modelReady } from "../../ui/notifyMessages";
 import { Action } from "../../enums/action";
-import { Mode } from "../../enums/mode";
 import { Status } from "../../enums/status";
 import { Model } from "../../models/model";
+import { supportsModelLifecycle } from "../../utils/lifecycle";
 import { EventManager } from "../events";
 import type { ServerManager } from "../server";
 import type { SettingsService } from "../../settings/settings";
@@ -176,21 +176,25 @@ export class ModelsMenu {
   /**
    * Get available actions for a model based on its mode and status.
    *
+   * Single and legacy servers load their model at process startup and their
+   * `unloadModel` is a no-op, so neither Unload nor Reload (unload → load) is
+   * offered for them — only lifecycle-free actions remain.
+   *
    * @returns A mapping of actions for each status
    */
   private async getActionsForModel(model: Model): Promise<Array<Action>> {
     const base = [Action.INFO, Action.CANCEL];
+    const supportsLifecycle = supportsModelLifecycle(model.server.mode);
 
     const actions: Record<Status, Array<Action>> = {
-      [Status.LOADED]: [Mode.ROUTER, Mode.LLAMASWAP].includes(model.server.mode)
+      [Status.LOADED]: supportsLifecycle
         ? [Action.SWITCH, Action.UNLOAD, Action.RELOAD, ...base]
-        : [Action.SWITCH, Action.RELOAD, ...base],
+        : [Action.SWITCH, ...base],
       [Status.LOADING]: [Action.SWITCH, ...base],
       [Status.FAILED]: [Action.RETRY, ...base],
-      [Status.SLEEPING]:
-        model.server.mode === Mode.ROUTER
-          ? [Action.SWITCH, Action.UNLOAD, Action.RELOAD, ...base]
-          : [Action.SWITCH, Action.RELOAD, ...base],
+      [Status.SLEEPING]: supportsLifecycle
+        ? [Action.SWITCH, Action.UNLOAD, Action.RELOAD, ...base]
+        : [Action.SWITCH, ...base],
       [Status.UNLOADED]: [Action.LOAD_AND_SWITCH, Action.LOAD, ...base],
       [Status.UNMANAGED]: [Action.SWITCH, ...base],
     };
