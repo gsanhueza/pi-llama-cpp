@@ -40,7 +40,10 @@ export class ServerManager {
   }
 
   /**
-   * Verifies reachability of servers and registers the providers
+   * Verifies reachability of servers and registers the providers.
+   * Passes the configured server timeout explicitly so a slow/unreachable
+   * server can't hang startup (re-scans from `/models` intentionally run
+   * without a timeout, per the timeout message in the README).
    *
    * @param pi The Pi extension API
    */
@@ -72,11 +75,16 @@ export class ServerManager {
     // Discover, initialize, and filter out failures
     const { fresh } = await this.initializeServers(pi, timeout);
 
-    // Register only initialized servers
+    // Register only initialized servers — one bad provider must not abort
+    // the whole scan (later servers would silently never register)
     const registered: Server[] = [];
     for (const server of fresh) {
-      await this.registerProvider(server, pi);
-      registered.push(server);
+      try {
+        await this.registerProvider(server, pi);
+        registered.push(server);
+      } catch {
+        this.errors.push(providerUnreachable(server.baseUrl));
+      }
     }
 
     // Swap the final list so the live `servers` view stays valid

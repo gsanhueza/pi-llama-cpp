@@ -741,7 +741,8 @@ describe("loadWithFeedback SSE progress with stage", () => {
       ]);
       vi.spyOn(server.sse!, "probeSSE").mockResolvedValue(true);
       let progressCallback:
-        ((percentage: number, stage: string) => void) | null = null;
+        | ((percentage: number, stage: string) => void)
+        | null = null;
       vi.spyOn(server.sse!, "subscribeToProgress").mockImplementation(
         (_modelId, callback) => {
           progressCallback = callback;

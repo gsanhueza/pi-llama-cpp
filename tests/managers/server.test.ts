@@ -475,6 +475,41 @@ describe("ServerManager", () => {
         "[pi-llama-cpp]\nServer at 'http://127.0.0.1:9931' is unreachable.",
       );
     });
+
+    it("should still register later servers when one provider registration throws", async () => {
+      const badModel = createMockModel("bad-model", {
+        toProviderConfig: vi.fn().mockRejectedValue(new Error("boom")),
+      });
+      const goodModel = createMockModel("good-model", {
+        toProviderConfig: vi.fn().mockResolvedValue({ id: "good-model" }),
+      });
+      const manager = new ServerManager(
+        settingsStub,
+        createSeededServerFactory({
+          "http://127.0.0.1:9931": [badModel],
+          "http://127.0.0.1:8081": [goodModel],
+        }),
+      );
+      vi.mocked(settingsStub.resolveServerConfigs).mockResolvedValue([
+        configOf("http://127.0.0.1:9931"),
+        configOf("http://127.0.0.1:8081"),
+      ]);
+
+      await manager.update(mockPi);
+
+      // The good server registered; the bad one was dropped with an error
+      expect(manager.servers.map((s) => s.baseUrl)).toEqual([
+        "http://127.0.0.1:8081",
+      ]);
+      expect(mockPi.registerProvider).toHaveBeenCalledTimes(1);
+      expect(mockPi.registerProvider).toHaveBeenCalledWith(
+        "llama-server=http://127.0.0.1:8081",
+        expect.anything(),
+      );
+      expect(manager.getErrors()).toContain(
+        "[pi-llama-cpp]\nServer at 'http://127.0.0.1:9931' is unreachable.",
+      );
+    });
   });
 
   describe("UNAUTHORIZED status", () => {
