@@ -55,9 +55,9 @@ export class SettingsStore {
       await this.write(root);
     };
     const result = this.writeQueue.then(run, run);
-    this.writeQueue = result.catch(() => {
-      this.writeQueue = Promise.resolve();
-    });
+    // Detach: a failed update must not poison the queue — but keep chaining
+    // on `result` so queued updates stay serialized behind it.
+    this.writeQueue = result.catch(() => {});
     return result;
   }
 }
