@@ -722,6 +722,63 @@ describe("loadWithFeedback SSE progress with stage", () => {
       "info",
     );
   });
+
+  it("should keep the heartbeat alive after a progress event", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.mocked(settingsStub.resolveAutoloadOnMessage).mockResolvedValue(true);
+      vi.mocked(settingsStub.resolveEnableSSE).mockResolvedValue(true);
+      vi.mocked(settingsStub.resolvePollingInterval).mockResolvedValue(500);
+
+      const server = createTestServer(defaultBaseUrl(), [
+        createMockModel("model-b", {
+          getStatus: vi.fn().mockResolvedValue(Status.UNLOADED),
+          // Delayed so the heartbeat ticks while the load is in flight
+          load: vi
+            .fn()
+            .mockImplementation(() => new Promise((r) => setTimeout(r, 3000))),
+        }),
+      ]);
+      vi.spyOn(server.sse!, "probeSSE").mockResolvedValue(true);
+      let progressCallback:
+        ((percentage: number, stage: string) => void) | null = null;
+      vi.spyOn(server.sse!, "subscribeToProgress").mockImplementation(
+        (_modelId, callback) => {
+          progressCallback = callback;
+          return () => {};
+        },
+      );
+
+      const eventManager = createEventManager(server);
+      const ctx = createMockCtx();
+
+      const run = eventManager.onBeforeProviderRequest(
+        createBeforeProviderRequestEvent(createPayload("model-b")),
+        ctx,
+        mockPi,
+      );
+
+      // Load takes 3000ms; heartbeat ticks during it
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(ctx.ui.notify).toHaveBeenCalledWith(
+        "Loading model-b... (1s elapsed)",
+        "info",
+      );
+
+      // Fire one progress event mid-load, then advance again: heartbeat must
+      // have been rescheduled and keep ticking
+      progressCallback!(50, "text_model");
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(ctx.ui.notify).toHaveBeenCalledWith(
+        "Loading model-b... (3s elapsed)",
+        "info",
+      );
+
+      await run;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe("loadWithFeedback model failure", () => {

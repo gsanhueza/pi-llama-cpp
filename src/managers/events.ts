@@ -252,18 +252,23 @@ export class EventManager {
     let cleanupProgress = () => {};
     let heartbeat: ReturnType<typeof setInterval> | null = null;
 
-    if (hasSSE) {
-      // Initial notification + SSE progress events
-      ctx.ui.notify(loadingModelPolling(model.name, 0), "info");
-      // Heartbeat: show elapsed time until the first SSE progress event arrives.
-      // Bridges the gap caused by async SSE connection setup and server-side
-      // delays before the first status_change event is emitted.
-      const startedAt = Date.now();
-      const interval = await this.settings.resolvePollingInterval();
+    // Heartbeat: periodic elapsed-time updates. Bridges the gap caused by
+    // async SSE connection setup and server-side delays before the first
+    // status_change event, and serves as the only feedback when SSE progress
+    // is unavailable. Rescheduled after each progress event so a stalled
+    // load keeps showing elapsed time.
+    const startedAt = Date.now();
+    const interval = await this.settings.resolvePollingInterval();
+    const startHeartbeat = () => {
       heartbeat = setInterval(() => {
         const seconds = Math.round((Date.now() - startedAt) / 1000);
         ctx.ui.notify(loadingModelPolling(model.name, seconds), "info");
       }, interval);
+    };
+    startHeartbeat();
+    ctx.ui.notify(loadingModelPolling(model.name, 0), "info");
+
+    if (hasSSE) {
       cleanupProgress = sse.subscribeToProgress(
         model.id,
         (percentage, stage) => {
@@ -272,17 +277,9 @@ export class EventManager {
             loadingModelProgress(model.name, percentage, stage),
             "info",
           );
+          startHeartbeat();
         },
       );
-    } else {
-      // Fallback: periodic elapsed-time updates when SSE progress is unavailable
-      const startedAt = Date.now();
-      const interval = await this.settings.resolvePollingInterval();
-      ctx.ui.notify(loadingModelPolling(model.name, 0), "info");
-      heartbeat = setInterval(() => {
-        const seconds = Math.round((Date.now() - startedAt) / 1000);
-        ctx.ui.notify(loadingModelPolling(model.name, seconds), "info");
-      }, interval);
     }
 
     // Execute the loading process
