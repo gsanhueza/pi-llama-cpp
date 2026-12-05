@@ -807,7 +807,7 @@ describe("loadWithFeedback SSE progress with stage", () => {
     );
   });
 
-  it("should keep the heartbeat alive after a progress event", async () => {
+  it("should stop the heartbeat after the first progress event", async () => {
     vi.useFakeTimers();
     try {
       vi.mocked(settingsStub.resolveAutoloadOnMessage).mockResolvedValue(true);
@@ -825,8 +825,7 @@ describe("loadWithFeedback SSE progress with stage", () => {
       ]);
       vi.spyOn(server.sse!, "probeSSE").mockResolvedValue(true);
       let progressCallback:
-        | ((percentage: number, stage: string) => void)
-        | null = null;
+        ((percentage: number, stage: string) => void) | null = null;
       vi.spyOn(server.sse!, "subscribeToProgress").mockImplementation(
         (_modelId, callback) => {
           progressCallback = callback;
@@ -850,14 +849,22 @@ describe("loadWithFeedback SSE progress with stage", () => {
         "info",
       );
 
-      // Fire one progress event mid-load, then advance again: heartbeat must
-      // have been rescheduled and keep ticking
+      // Fire one progress event mid-load, then advance again: the heartbeat
+      // must be dead — percentages take over, no elapsed-time messages.
+      const callsBeforeProgress = (ctx.ui.notify as ReturnType<typeof vi.fn>)
+        .mock.calls.length;
       progressCallback!(50, "text_model");
       await vi.advanceTimersByTimeAsync(2000);
-      expect(ctx.ui.notify).toHaveBeenCalledWith(
-        "Loading model-b... (3s elapsed)",
+      const notify = ctx.ui.notify as ReturnType<typeof vi.fn>;
+      expect(notify).toHaveBeenCalledWith(
+        "Loading model-b... [50% (text_model)]",
         "info",
       );
+      expect(
+        notify.mock.calls
+          .slice(callsBeforeProgress)
+          .some((args) => String(args[0]).includes("elapsed")),
+      ).toBe(false);
 
       await run;
     } finally {

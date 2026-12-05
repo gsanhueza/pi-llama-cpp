@@ -299,9 +299,9 @@ export class EventManager {
 
     // Heartbeat: periodic elapsed-time updates. Bridges the gap caused by
     // async SSE connection setup and server-side delays before the first
-    // status_change event, and serves as the only feedback when SSE progress
-    // is unavailable. Rescheduled after each progress event so a stalled
-    // load keeps showing elapsed time.
+    // status_change event; on the SSE path it stops at that first progress
+    // event — percentages take over, so the two never interleave. Without
+    // SSE it is the only feedback and runs for the whole load.
     const startedAt = Date.now();
     const interval = await this.settings.resolvePollingInterval();
     const startHeartbeat = () => {
@@ -330,7 +330,6 @@ export class EventManager {
             loadingModelProgress(model.name, percentage, stage),
             "info",
           );
-          startHeartbeat();
         },
       );
       cleanups.add(unsubscribe);
