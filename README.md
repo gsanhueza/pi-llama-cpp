@@ -653,7 +653,7 @@ This keeps the server in sync with the active model in Pi, regardless of how the
 
 You can disable this behavior by setting `reactToModelSelect` to `false` in `llamaSettings`.
 
-> **Note:** If you switch sessions while a model load is in-flight, you'll see a warning, but the load continues in the background. Use `/models` in the new session to verify the model status.
+> **Note:** If you switch sessions while a model load is in-flight, a confirmation dialog asks whether to switch anyway. Choosing "no" (or pressing Esc) keeps the current session; choosing "yes" proceeds and stops the in-flight load's progress notifications. Headless runs never prompt, so the switch proceeds without blocking. Use `/models` in the new session to verify the model status.
 
 ### Loading Models
 
