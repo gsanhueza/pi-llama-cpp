@@ -1,7 +1,9 @@
-// layering trade-off: connection depends on settings/items to get the shared
-// polling interval default — avoids duplicating the value across modules.
 import { ApiClient } from "../api/client";
-import { PollingIntervalSettingsItem } from "../settings/items/pollingInterval";
+
+/**
+ * Async provider for the reconnect delay, resolved fresh before each retry.
+ */
+export type ReconnectDelay = () => Promise<number>;
 
 /**
  * Generic SSE wire layer. Connects to an endpoint, parses SSE `data:` lines,
@@ -17,11 +19,15 @@ export class SSEConnection {
   private _onConnectFailed: (() => void) | null = null;
   private _hasReceivedEvents: boolean = false;
 
-  constructor(private readonly apiClient: ApiClient) {}
+  constructor(
+    private readonly apiClient: ApiClient,
+    private readonly reconnectDelay: ReconnectDelay,
+  ) {}
 
   /**
-   * Connects to the SSE endpoint and keeps it open, reconnecting with a
-   * fixed delay until `disconnect()` is called.
+   * Connects to the SSE endpoint and keeps it open, reconnecting after a
+   * resolver-provided delay (the user's polling interval) until
+   * `disconnect()` is called.
    *
    * @param endpoint - Full URL (e.g., "http://127.0.0.1:9931/models/sse")
    * @param onMessage - Called with parsed JSON data for each `data:` line
@@ -61,7 +67,7 @@ export class SSEConnection {
           )
             return;
           this.notifyConnectFailed();
-          await this.delay(PollingIntervalSettingsItem.defaultValue);
+          await this.delay(await this.reconnectDelay());
           continue;
         }
 
@@ -72,7 +78,7 @@ export class SSEConnection {
         if (this.disposed || abortController.signal.aborted || signal?.aborted)
           return;
         // Stream ended: reconnect
-        await this.delay(PollingIntervalSettingsItem.defaultValue);
+        await this.delay(await this.reconnectDelay());
       }
     };
 

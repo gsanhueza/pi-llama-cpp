@@ -85,7 +85,9 @@ export class LlamaServerChannel {
 
     // Create SSE connection if not already created
     if (!this.connection) {
-      this.connection = new SSEConnection(this.apiClient);
+      this.connection = new SSEConnection(this.apiClient, () =>
+        this.resolver.resolvePollingInterval(),
+      );
       this.connection.connect(this.sseEndpoint, (data: unknown) => {
         const event: SSEEvent = {
           event: (data as SSEEvent).event ?? "unknown",

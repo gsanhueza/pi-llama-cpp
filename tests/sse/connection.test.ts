@@ -33,7 +33,10 @@ data: {"event":"status_change","model":"test-model","data":{"status":"loaded"}}
       fetchFn: mockFetch,
     });
     const messages: unknown[] = [];
-    const conn = new SSEConnection(apiClient);
+    const conn = new SSEConnection(
+      apiClient,
+      async () => PollingIntervalSettingsItem.defaultValue,
+    );
 
     conn.connect("http://127.0.0.1:9999/models/sse", (data) => {
       messages.push(data);
@@ -64,7 +67,10 @@ data: {"event":"status_change","model":"test-model","data":{"status":"loaded"}}
       getHeaders: () => ({}),
       fetchFn: mockFetch,
     });
-    const conn = new SSEConnection(apiClient);
+    const conn = new SSEConnection(
+      apiClient,
+      async () => PollingIntervalSettingsItem.defaultValue,
+    );
 
     conn.connect("http://127.0.0.1:9999/models/sse", () => {});
 
@@ -76,5 +82,45 @@ data: {"event":"status_change","model":"test-model","data":{"status":"loaded"}}
 
     // Should not have made multiple fetch calls (no reconnection)
     expect(mockFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("should wait for the resolver-provided delay between reconnects", async () => {
+    vi.useFakeTimers();
+    try {
+      // Always-failing endpoint
+      const mockFetch = vi
+        .fn()
+        .mockRejectedValue(
+          new Error("connection refused"),
+        ) as unknown as typeof globalThis.fetch;
+      const apiClient = new ApiClient({
+        baseUrl: "http://127.0.0.1:9999",
+        getApiKey: () => "test-key",
+        getPollingInterval: async () =>
+          PollingIntervalSettingsItem.defaultValue,
+        getHeaders: () => ({}),
+        fetchFn: mockFetch,
+      });
+      const reconnectDelay = vi.fn(async () => 5000);
+      const conn = new SSEConnection(apiClient, reconnectDelay);
+
+      conn.connect("http://127.0.0.1:9999/models/sse", () => {});
+      await vi.advanceTimersByTimeAsync(0);
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+
+      // Before the delay elapses: no retry
+      await vi.advanceTimersByTimeAsync(4999);
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      expect(reconnectDelay).toHaveBeenCalledTimes(1);
+
+      // After the injected delay: exactly one retry, delay re-resolved
+      await vi.advanceTimersByTimeAsync(1);
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+      expect(reconnectDelay).toHaveBeenCalledTimes(2);
+
+      conn.disconnect();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
