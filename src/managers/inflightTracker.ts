@@ -1,41 +1,23 @@
 import type { Model } from "../models/model";
 
 /**
- * Tracks models currently being loaded and their in-flight promises.
+ * Tracks models whose load is currently in flight.
  *
- * Shared between `EventManager` (which reads/writes it) and the extension
- * init code (which checks it for session-switch warnings). A module-level
- * singleton keeps the bridge between the two managers explicit and typed,
- * avoiding private static fields on a class.
- *
- * `inflightModels` covers batch operations (e.g. `/models reload`).
- * `inflightModel` / `inflightPromise` cover the single-model path so
- * `autoLoadIfNeeded` can still await the right promise.
+ * Shared between `EventManager` (which adds/removes as loads start and
+ * finish) and `/models reload` (which pre-populates the set so the
+ * session-switch guard fires before the first load even starts). Loads run
+ * concurrently, so the set is the single source of truth: it is non-empty
+ * exactly while the session-switch guard must warn.
  */
 export class InflightTracker {
-  inflightModel: Model | null = null;
-  inflightPromise: Promise<void> | null = null;
   readonly inflightModels = new Set<Model>();
 
-  /** Resets all fields to their idle state. */
-  reset(): void {
-    this.inflightModel = null;
-    this.inflightPromise = null;
-    this.inflightModels.clear();
-  }
-
-  /** Sets the in-flight model and its promise. */
-  setInflight(model: Model, promise: Promise<void>): void {
-    this.inflightModel = model;
-    this.inflightPromise = promise;
-  }
-
-  /** Adds a model to the batch inflight set. */
+  /** Adds a model to the inflight set. */
   add(model: Model): void {
     this.inflightModels.add(model);
   }
 
-  /** Removes a model from the batch inflight set. */
+  /** Removes a model from the inflight set. */
   remove(model: Model): void {
     this.inflightModels.delete(model);
   }

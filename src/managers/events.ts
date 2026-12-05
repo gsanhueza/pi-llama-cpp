@@ -153,17 +153,16 @@ export class EventManager {
   async onSessionBeforeSwitch(
     ctx: ExtensionContext,
   ): Promise<{ cancel: boolean } | undefined> {
-    if (
-      !this.inflightTracker.inflightModel &&
-      this.inflightTracker.inflightModels.size === 0
-    )
-      return;
+    if (this.inflightTracker.inflightModels.size === 0) return;
 
     // Headless runs (no UI attached): nobody can answer the prompt, so
     // never block the switch.
     if (!ctx.hasUI) return;
 
-    const name = this.inflightTracker.inflightModel?.name ?? "<batch reload>";
+    const name =
+      this.inflightTracker.inflightModels.size === 1
+        ? this.inflightTracker.inflightModels.values().next().value!.name
+        : "<batch reload>";
     const proceed = await ctx.ui.confirm(
       sessionSwitchWarning(name),
       "Switch anyway?",
@@ -277,8 +276,7 @@ export class EventManager {
     ctx: ExtensionContext,
     pi: ExtensionAPI,
   ): Promise<void> {
-    this.inflightTracker.inflightModel = model;
-    this.inflightTracker.inflightModels.add(model);
+    this.inflightTracker.add(model);
 
     const server = this.serverManager.getServer(model);
     const sse = server?.sse;
@@ -351,8 +349,6 @@ export class EventManager {
       if (piModel) await pi.setModel(piModel);
     })();
 
-    this.inflightTracker.inflightPromise = loadPromise;
-
     try {
       await loadPromise;
     } catch (err) {
@@ -360,9 +356,10 @@ export class EventManager {
     } finally {
       stop();
       this.loadCleanups.delete(stop);
-      this.inflightTracker.inflightModels.delete(model);
-      this.inflightTracker.reset();
-      this.inflightTracker.inflightPromise = null;
+      // Remove only this model: batch reloads run loads concurrently, so a
+      // blanket reset would drop the other still-loading models and silence
+      // the session-switch guard for the rest of the batch.
+      this.inflightTracker.remove(model);
 
       if (!stopped) {
         // Re-scan providers so the model registry reflects the new state

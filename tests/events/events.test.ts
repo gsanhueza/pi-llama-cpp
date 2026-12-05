@@ -588,10 +588,7 @@ describe("EventManager.onSessionBeforeSwitch", () => {
     const eventManager = createEventManager(server);
 
     // Simulate an inflight model
-    inflightTracker.setInflight(
-      server.models[0],
-      new Promise(() => {}), // never resolves
-    );
+    inflightTracker.add(server.models[0]);
 
     const ctx = createMockCtx();
     await eventManager.onSessionBeforeSwitch(ctx);
@@ -611,7 +608,7 @@ describe("EventManager.onSessionBeforeSwitch", () => {
       createMockModel("model-a"),
     ]);
     const eventManager = createEventManager(server);
-    inflightTracker.setInflight(server.models[0], new Promise(() => {}));
+    inflightTracker.add(server.models[0]);
 
     const ctx = createMockCtx(); // confirm resolves false by default
 
@@ -631,7 +628,7 @@ describe("EventManager.onSessionBeforeSwitch", () => {
         createMockModel("model-a"),
       ]);
       const eventManager = createEventManager(server);
-      inflightTracker.setInflight(server.models[0], new Promise(() => {}));
+      inflightTracker.add(server.models[0]);
 
       const ctx = createMockCtx();
       vi.mocked(ctx.ui.confirm).mockResolvedValue(true);
@@ -664,7 +661,7 @@ describe("EventManager.onSessionBeforeSwitch", () => {
       createMockModel("model-a"),
     ]);
     const eventManager = createEventManager(server);
-    inflightTracker.setInflight(server.models[0], new Promise(() => {}));
+    inflightTracker.add(server.models[0]);
 
     const ctx = createMockCtx();
     (ctx as { hasUI: boolean }).hasUI = false;
@@ -683,6 +680,33 @@ describe("EventManager.onSessionBeforeSwitch", () => {
     await eventManager.onSessionBeforeSwitch(ctx);
 
     expect(ctx.ui.confirm).not.toHaveBeenCalled();
+  });
+
+  it("should keep guarding while other batch models are still loading", async () => {
+    // Mirrors /models reload: both models pre-added, loads run concurrently.
+    vi.mocked(settingsStub.resolveEnableSSE).mockResolvedValue(false);
+    const done = createMockModel("model-done", {
+      load: vi.fn().mockResolvedValue(undefined),
+    });
+    const pending = createMockModel("model-pending", {
+      load: vi.fn().mockImplementation(() => new Promise(() => {})),
+    });
+    const server = createTestServer(defaultBaseUrl(), [done, pending]);
+    const eventManager = createEventManager(server);
+    inflightTracker.add(done);
+    inflightTracker.add(pending);
+
+    const ctx = createMockCtx();
+    await eventManager.loadWithFeedback(done, ctx, mockPi);
+    void eventManager.loadWithFeedback(pending, ctx, mockPi);
+
+    // The finished load must not clear the pending one from the set.
+    expect(inflightTracker.inflightModels.has(pending)).toBe(true);
+    expect((await eventManager.onSessionBeforeSwitch(ctx))?.cancel).toBe(true);
+    expect(ctx.ui.confirm).toHaveBeenCalledWith(
+      expect.stringContaining("model-pending"),
+      "Switch anyway?",
+    );
   });
 });
 
