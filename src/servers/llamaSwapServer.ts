@@ -1,7 +1,8 @@
 import { FALLBACK_CTX } from "../constants";
-import { Mode } from "../enums/mode";
 import { RequestPolicy } from "../api/client";
+import { Mode } from "../enums/mode";
 import { Status } from "../enums/status";
+import { RunningEndpoint } from "../interfaces/endpoints/running";
 import { Model } from "../models/model";
 import { Server } from "./server";
 
@@ -25,6 +26,20 @@ export class LlamaSwapServer extends Server {
    */
   override async getModelStatus(modelId: string): Promise<Status> {
     if (await this.isPeerModel(modelId)) return Status.UNMANAGED;
+
+    // /v1/models reports any starting process as "loaded", so consult
+    // /running first to distinguish loading from fully loaded.
+    try {
+      const { running } = await this.apiClient.get<RunningEndpoint>("/running");
+      const entry = running?.find((r) => r.model === modelId);
+      if (entry) {
+        if (entry.state === "starting") return Status.LOADING;
+        if (entry.state === "ready") return Status.LOADED;
+        if (entry.state === "stopping") return Status.UNLOADED;
+      }
+    } catch {
+      // Fall through to /v1/models status.
+    }
 
     try {
       const { data } = await this.fetchModels();

@@ -37,6 +37,64 @@ const createServer = (overrides = {}) => {
 
 describe("LlamaSwapServer", () => {
   describe("getModelStatus", () => {
+    it("should return LOADING when /running reports the model as starting", async () => {
+      mockRpc.mockImplementation(async (endpoint: string) => {
+        if (endpoint === "/running") {
+          return { running: [{ model: "test-model", state: "starting" }] };
+        }
+        return { data: [] };
+      });
+
+      const server = createServer();
+      const status = await server.getModelStatus("test-model");
+
+      expect(status).toBe(Status.LOADING);
+    });
+
+    it("should return LOADED when /running reports the model as ready", async () => {
+      mockRpc.mockImplementation(async (endpoint: string) => {
+        if (endpoint === "/running") {
+          return { running: [{ model: "test-model", state: "ready" }] };
+        }
+        return { data: [] };
+      });
+
+      const server = createServer();
+      const status = await server.getModelStatus("test-model");
+
+      expect(status).toBe(Status.LOADED);
+    });
+
+    it("should fall back to /v1/models when the model is not in /running", async () => {
+      mockRpc.mockImplementation(async (endpoint: string) => {
+        if (endpoint === "/running") {
+          return { running: [{ model: "other-model", state: "ready" }] };
+        }
+        return {
+          data: [{ id: "test-model", status: { value: "loaded" } }],
+        };
+      });
+
+      const server = createServer();
+      const status = await server.getModelStatus("test-model");
+
+      expect(status).toBe(Status.LOADED);
+    });
+
+    it("should fall back to /v1/models when /running fails", async () => {
+      mockRpc.mockImplementation(async (endpoint: string) => {
+        if (endpoint === "/running") throw new Error("network error");
+        return {
+          data: [{ id: "test-model", status: { value: "loaded" } }],
+        };
+      });
+
+      const server = createServer();
+      const status = await server.getModelStatus("test-model");
+
+      expect(status).toBe(Status.LOADED);
+    });
+
     it("should return UNMANAGED for peer models", async () => {
       mockRpc.mockResolvedValueOnce({
         data: [
