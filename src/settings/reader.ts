@@ -132,7 +132,9 @@ export class SettingsReader implements ServerSettingsResolver {
     serverUrl: string,
   ): Promise<Record<string, ModelOverride>> {
     const serverConfig = (await this.getLlamaSettings()).servers?.find(
-      (s: { url: string }) => s.url === serverUrl,
+      // URLs are normalized by `resolveUrls()`; settings entries are raw,
+      // so normalize both sides to match (e.g. trailing slashes)
+      (s: { url: string }) => ServerUrl.normalize(s.url) === serverUrl,
     );
     return serverConfig?.overrides ?? {};
   }
@@ -146,7 +148,9 @@ export class SettingsReader implements ServerSettingsResolver {
 
     const configs: ServerOptions[] = [];
     for (const url of urls) {
-      const config = serverConfigs.find((s) => s.url === url);
+      const config = serverConfigs.find(
+        (s) => ServerUrl.normalize(s.url) === url,
+      );
       const overrides = await this.resolveServerOverrides(url);
       configs.push({
         baseUrl: url,

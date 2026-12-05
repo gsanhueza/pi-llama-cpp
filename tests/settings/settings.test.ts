@@ -484,6 +484,31 @@ describe("resolveServerConfigs", () => {
     expect(result).toHaveLength(1);
     expect(result[0].baseUrl).toBe("http://env:9090");
   });
+
+  it("should match settings entries with a trailing-slash URL", async () => {
+    mockGetProjectSettings.mockReturnValue({
+      llamaSettings: {
+        servers: [
+          {
+            url: "http://custom:9090/",
+            id: "my-server",
+            headers: { Authorization: "Bearer x" },
+            overrides: { "model-a": { contextSize: 8192 } },
+          },
+        ],
+      },
+    });
+
+    const result = await manager.resolveServerConfigs();
+
+    expect(result).toHaveLength(1);
+    expect(result[0].baseUrl).toBe("http://custom:9090");
+    expect(result[0].customId).toBe("my-server");
+    expect(result[0].headers).toEqual({ Authorization: "Bearer x" });
+    expect(result[0].overrides).toEqual({
+      "model-a": { contextSize: 8192 },
+    });
+  });
 });
 
 describe("resolveTimeouts", () => {
