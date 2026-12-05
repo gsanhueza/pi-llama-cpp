@@ -293,6 +293,33 @@ describe("LlamaSwapServer", () => {
       expect(mockRpc).toHaveBeenCalledWith("/upstream/test-model");
     });
 
+    it("should forward pollingTimeout to the upstream request", async () => {
+      const server = createServer();
+      mockRpc.mockResolvedValueOnce({ data: [] }); // isPeerModel
+      mockRpc.mockResolvedValueOnce({});
+      server.getModelStatus = vi.fn().mockResolvedValue(Status.LOADED);
+      server.loadModel = LlamaSwapServer.prototype.loadModel;
+      await server.loadModel("test-model");
+
+      // createRpcFetch receives the fetch init as 2nd arg
+      const init = mockFetch.mock.calls.find((call) =>
+        String(call[0]).endsWith("/upstream/test-model"),
+      )?.[1] as RequestInit;
+      expect(init?.signal).toBeInstanceOf(AbortSignal);
+    });
+
+    it("should throw a timeout error when the upstream request times out", async () => {
+      const server = createServer();
+      mockRpc.mockResolvedValueOnce({ data: [] }); // isPeerModel
+      mockRpc.mockRejectedValueOnce(
+        new DOMException("signal timed out", "TimeoutError"),
+      );
+
+      await expect(server.loadModel("test-model")).rejects.toThrow(
+        "Model loading timed out after 30000 ms: test-model",
+      );
+    });
+
     it("should throw when upstream fails", async () => {
       const server = createServer();
       mockRpc.mockRejectedValueOnce(new Error("GET failed"));

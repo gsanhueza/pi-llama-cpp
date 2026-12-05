@@ -74,21 +74,29 @@ export class LlamaSwapServer extends Server {
 
   /**
    * Loads a model via llama-swap's upstream endpoint, then polls
-   * until loaded or timeout.
+   * until loaded or timeout. The upstream call blocks until llama-swap
+   * finishes loading the model, so it is bounded by `pollingTimeout` —
+   * otherwise `pollModelStatus` would only start after the load was
+   * already over and its timeout would never fire.
    * Peer models are not managed by llama-swap so the call is skipped.
    *
    * @param modelId — The model ID to load.
+   * @throws When the load times out or the upstream request fails.
    */
   override async loadModel(modelId: string): Promise<void> {
     if (await this.isPeerModel(modelId)) return;
 
+    const timeout = await this.resolver.resolvePollingTimeout();
     try {
       await this.apiClient.get<void>(
         `/upstream/${modelId}`,
-        undefined,
+        timeout,
         RequestPolicy.Raw,
       );
-    } catch {
+    } catch (err) {
+      if (Server.isTimeout(err)) {
+        throw this.timeoutError("loading", timeout, modelId);
+      }
       throw new Error(`Model loading failed: ${modelId}`);
     }
     await this.pollModelStatus(modelId, Status.LOADED);

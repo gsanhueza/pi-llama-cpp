@@ -319,8 +319,10 @@ export abstract class Server {
       }
 
       if (this.now() - startTime > timeout) {
-        throw new Error(
-          `Model ${expected} timed out after ${timeout} ms: ${modelId}`,
+        throw this.timeoutError(
+          expected === Status.LOADED ? "loading" : "unloading",
+          timeout,
+          modelId,
         );
       }
     } while (current !== expected);
@@ -402,6 +404,24 @@ export abstract class Server {
     return await this.apiClient.post<ModelsEndpoint>(`/models/${resource}`, {
       model,
     });
+  }
+
+  /**
+   * Builds the standard timeout error for a model load/unload wait.
+   *
+   * @param action — "loading" or "unloading".
+   * @param timeout — The timeout that was exceeded, in ms.
+   * @param modelId — The model ID.
+   * @returns The error to throw.
+   */
+  protected timeoutError(
+    action: "loading" | "unloading",
+    timeout: number,
+    modelId: string,
+  ): Error {
+    return new Error(
+      `Model ${action} timed out after ${timeout} ms: ${modelId}`,
+    );
   }
 
   /** Current time — overridable for testing. */
