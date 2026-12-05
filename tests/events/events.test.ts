@@ -5,8 +5,8 @@ import type {
 import type { ModelSelectEvent } from "../../src/interfaces/events";
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
 import type { ModelThinkingLevel } from "@earendil-works/pi-ai";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { READABLE_TIMEOUT, THINKING_BUDGETS } from "../../src/constants";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { THINKING_BUDGETS } from "../../src/constants";
 import { defaultBaseUrl } from "../constants";
 import { ServerStatus } from "../../src/enums/serverStatus";
 import { Status } from "../../src/enums/status";
@@ -93,7 +93,12 @@ const createModelSelectEvent = (
 const createMockCtx = (thinkingLevel?: ThinkingLevel): ExtensionContext =>
   ({
     thinkingLevel,
-    ui: { notify: vi.fn(), setStatus: vi.fn() },
+    hasUI: true,
+    ui: {
+      notify: vi.fn(),
+      setStatus: vi.fn(),
+      confirm: vi.fn().mockResolvedValue(false),
+    },
   }) as unknown as ExtensionContext;
 
 describe("EventManager.onBeforeProviderRequest", () => {
@@ -574,15 +579,7 @@ describe("EventManager.loadWithFeedback", () => {
 });
 
 describe("EventManager.onSessionBeforeSwitch", () => {
-  beforeEach(() => {
-    vi.useFakeTimers();
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  it("should notify when a session changes during an in-flight load", async () => {
+  it("should ask the user to confirm when a session changes during an in-flight load", async () => {
     const server = createTestServer(defaultBaseUrl(), [
       createMockModel("model-a", {
         load: vi.fn().mockResolvedValue(undefined),
@@ -597,20 +594,83 @@ describe("EventManager.onSessionBeforeSwitch", () => {
     );
 
     const ctx = createMockCtx();
-    const promise = eventManager.onSessionBeforeSwitch(ctx);
+    await eventManager.onSessionBeforeSwitch(ctx);
 
-    // Advance timers to let the setTimeout resolve
-    await vi.advanceTimersByTimeAsync(READABLE_TIMEOUT);
-    await promise;
-
-    expect(ctx.ui.notify).toHaveBeenCalledWith(
+    expect(ctx.ui.confirm).toHaveBeenCalledWith(
       expect.stringContaining("[pi-llama-cpp]"),
-      "warning",
+      "Switch anyway?",
     );
-    expect(ctx.ui.notify).toHaveBeenCalledWith(
+    expect(ctx.ui.confirm).toHaveBeenCalledWith(
       expect.stringContaining("Session change detected"),
+      "Switch anyway?",
+    );
+  });
+
+  it("should cancel the switch when the user declines", async () => {
+    const server = createTestServer(defaultBaseUrl(), [
+      createMockModel("model-a"),
+    ]);
+    const eventManager = createEventManager(server);
+    inflightTracker.setInflight(server.models[0], new Promise(() => {}));
+
+    const ctx = createMockCtx(); // confirm resolves false by default
+
+    expect(await eventManager.onSessionBeforeSwitch(ctx)).toEqual({
+      cancel: true,
+    });
+    expect(ctx.ui.notify).toHaveBeenCalledWith(
+      expect.stringContaining("Switch cancelled"),
       "warning",
     );
+  });
+
+  it("should proceed and stop load feedback when the user confirms", async () => {
+    vi.useFakeTimers();
+    try {
+      const server = createTestServer(defaultBaseUrl(), [
+        createMockModel("model-a"),
+      ]);
+      const eventManager = createEventManager(server);
+      inflightTracker.setInflight(server.models[0], new Promise(() => {}));
+
+      const ctx = createMockCtx();
+      vi.mocked(ctx.ui.confirm).mockResolvedValue(true);
+
+      expect(await eventManager.onSessionBeforeSwitch(ctx)).toBeUndefined();
+      expect(ctx.ui.notify).not.toHaveBeenCalled();
+
+      // Feedback from an in-flight load must be silenced by the switch:
+      // start a load after a previous one registered cleanups, stop it via
+      // the switch path, and check the heartbeat is dead.
+      const slowServer = createTestServer(defaultBaseUrl(), [
+        createMockModel("model-b", {
+          load: vi.fn().mockImplementation(() => new Promise(() => {})),
+        }),
+      ]);
+      void eventManager.loadWithFeedback(slowServer.models[0], ctx, mockPi);
+      await vi.advanceTimersByTimeAsync(10);
+      await eventManager.onSessionBeforeSwitch(ctx);
+      const notify = ctx.ui.notify as ReturnType<typeof vi.fn>;
+      const callsAfterSwitch = notify.mock.calls.length;
+      await vi.advanceTimersByTimeAsync(60000);
+      expect(notify.mock.calls.length).toBe(callsAfterSwitch);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("should not block headless runs (no UI)", async () => {
+    const server = createTestServer(defaultBaseUrl(), [
+      createMockModel("model-a"),
+    ]);
+    const eventManager = createEventManager(server);
+    inflightTracker.setInflight(server.models[0], new Promise(() => {}));
+
+    const ctx = createMockCtx();
+    (ctx as { hasUI: boolean }).hasUI = false;
+
+    expect(await eventManager.onSessionBeforeSwitch(ctx)).toBeUndefined();
+    expect(ctx.ui.confirm).not.toHaveBeenCalled();
   });
 
   it("should do nothing when there is no inflight model", async () => {
@@ -622,7 +682,7 @@ describe("EventManager.onSessionBeforeSwitch", () => {
 
     await eventManager.onSessionBeforeSwitch(ctx);
 
-    expect(ctx.ui.notify).not.toHaveBeenCalled();
+    expect(ctx.ui.confirm).not.toHaveBeenCalled();
   });
 });
 
@@ -809,6 +869,101 @@ describe("loadWithFeedback model failure", () => {
     // load() succeeded, so no error notification — the redundant status
     // check was removed to avoid false failures after a successful load.
     expect(ctx.ui.notify).toHaveBeenCalledWith("Model model-c ready", "info");
+  });
+});
+
+describe("loadWithFeedback session shutdown mid-load", () => {
+  const setupSlowLoad = async () => {
+    vi.mocked(settingsStub.resolveAutoloadOnMessage).mockResolvedValue(true);
+    vi.mocked(settingsStub.resolveEnableSSE).mockResolvedValue(false);
+
+    const server = createTestServer(defaultBaseUrl(), [
+      createMockModel("model-a", {
+        getStatus: vi.fn().mockResolvedValue(Status.UNLOADED),
+        // Load never resolves within the test — shutdown happens first
+        load: vi.fn().mockImplementation(() => new Promise(() => {})),
+      }),
+    ]);
+    const eventManager = createEventManager(server);
+    const ctx = createMockCtx();
+
+    // Start the load (do not await: it never finishes)
+    void eventManager.onBeforeProviderRequest(
+      createBeforeProviderRequestEvent(createPayload("model-a")),
+      ctx,
+      mockPi,
+    );
+
+    return { eventManager, ctx };
+  };
+
+  it("should stop the heartbeat after session shutdown", async () => {
+    vi.useFakeTimers();
+    try {
+      const { eventManager, ctx } = await setupSlowLoad();
+
+      await vi.advanceTimersByTimeAsync(50);
+      expect(ctx.ui.notify).toHaveBeenCalledWith(
+        "Loading model-a... (0s elapsed)",
+        "info",
+      );
+
+      // Simulate a session switch with the load still in flight
+      eventManager.onSessionShutdown();
+      await vi.advanceTimersByTimeAsync(60000);
+
+      // No heartbeat tick after shutdown: a stale-ctx notify here would
+      // crash the real process (uncaught error in a timer callback).
+      expect(ctx.ui.notify).not.toHaveBeenCalledWith(
+        "Loading model-a... (1s elapsed)",
+        "info",
+      );
+      expect(ctx.ui.notify).not.toHaveBeenCalledWith(
+        expect.stringMatching(/([2-9]|[1-6][0-9])s elapsed/),
+        "info",
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("should not notify or rescan when the load settles after shutdown", async () => {
+    let releaseLoad: (() => void) | null = null;
+    vi.mocked(settingsStub.resolveAutoloadOnMessage).mockResolvedValue(true);
+    vi.mocked(settingsStub.resolveEnableSSE).mockResolvedValue(false);
+
+    const server = createTestServer(defaultBaseUrl(), [
+      createMockModel("model-a", {
+        getStatus: vi.fn().mockResolvedValue(Status.UNLOADED),
+        load: vi
+          .fn()
+          .mockImplementation(
+            () => new Promise<void>((r) => (releaseLoad = r)),
+          ),
+      }),
+    ]);
+    const eventManager = createEventManager(server);
+    const ctx = createMockCtx();
+
+    const run = eventManager.onBeforeProviderRequest(
+      createBeforeProviderRequestEvent(createPayload("model-a")),
+      ctx,
+      mockPi,
+    );
+
+    // Let the load actually start before shutting down
+    await vi.waitFor(() => expect(releaseLoad).not.toBeNull());
+    eventManager.onSessionShutdown();
+    releaseLoad!();
+    await run;
+
+    // Post-load continuation (ready notice, setModel, rescan, status clear)
+    // must be skipped: every one of those would touch the stale ctx/pi.
+    expect(ctx.ui.notify).not.toHaveBeenCalledWith(
+      "Model model-a ready",
+      "info",
+    );
+    expect(mockPi.setModel).not.toHaveBeenCalled();
   });
 });
 

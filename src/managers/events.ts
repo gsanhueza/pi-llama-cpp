@@ -5,9 +5,10 @@ import {
   type ProviderStreamEvent,
 } from "@earendil-works/pi-coding-agent";
 import type { CompletionTracker } from "./completionTracker";
-import { PROVIDER_NAME, READABLE_TIMEOUT } from "../constants";
+import { PROVIDER_NAME } from "../constants";
 import {
   sessionSwitchWarning,
+  sessionSwitchCancelledNotice,
   errorMessage,
   unloadingModel,
   unloadedModel,
@@ -24,6 +25,9 @@ import { ServerManager } from "./server";
 import { InflightTracker } from "./inflightTracker";
 
 export class EventManager {
+  /** Per-load stop fns; invoked when a session switch will proceed. */
+  private readonly loadCleanups = new Set<() => void>();
+
   constructor(
     private readonly serverManager: ServerManager,
     private readonly settings: SettingsService,
@@ -109,11 +113,25 @@ export class EventManager {
   }
 
   /**
-   * Disconnects all SSE connections on session shutdown.
-   * Covers orphaned connections from re-scans that the ServerManager
-   * no longer tracks.
+   * Stops all in-flight loads' session-scoped feedback: heartbeats, SSE
+   * progress callbacks, and their post-load continuations. Must be called
+   * before a session switch proceeds — Pi marks the old ctx stale on
+   * replacement, and any later `ctx.ui.*` call from this instance would
+   * crash the process. Idempotent; also run from `onSessionShutdown` as a
+   * backstop for paths that bypass the switch dialog (quit, /reload).
+   */
+  stopInflightLoads(): void {
+    for (const stop of this.loadCleanups) stop();
+    this.loadCleanups.clear();
+  }
+
+  /**
+   * Session-shutdown handler. Backstop for load feedback that the switch
+   * dialog didn't stop, plus SSE teardown.
    */
   onSessionShutdown(): void {
+    this.stopInflightLoads();
+
     for (const server of this.serverManager.servers) {
       server.sse?.disconnect();
     }
@@ -121,27 +139,43 @@ export class EventManager {
 
   /**
    * Session-switch handler. Registered once at extension init.
-   * Only notifies if a model load is actually in-flight.
+   * Only prompts if a model load is actually in-flight; the dialog blocks
+   * the switch until the user decides (there is deliberately no timeout:
+   * the user decides, knowing the load keeps running in the background).
+   *
+   * Switching mid-load is risky, so it requires explicit consent: only
+   * "yes" proceeds; "no" and Esc keep the session. Headless runs have no
+   * one to answer, so they never block.
    *
    * @param ctx Pi context
+   * @returns `{ cancel: true }` when the user declines, else `undefined`
    */
-  async onSessionBeforeSwitch(ctx: ExtensionContext) {
+  async onSessionBeforeSwitch(
+    ctx: ExtensionContext,
+  ): Promise<{ cancel: boolean } | undefined> {
     if (
       !this.inflightTracker.inflightModel &&
       this.inflightTracker.inflightModels.size === 0
     )
       return;
 
-    const name = this.inflightTracker.inflightModel?.name;
-    ctx.ui.notify(
-      name
-        ? sessionSwitchWarning(name)
-        : sessionSwitchWarning("<batch reload>"),
-      "warning",
+    // Headless runs (no UI attached): nobody can answer the prompt, so
+    // never block the switch.
+    if (!ctx.hasUI) return;
+
+    const name = this.inflightTracker.inflightModel?.name ?? "<batch reload>";
+    const proceed = await ctx.ui.confirm(
+      sessionSwitchWarning(name),
+      "Switch anyway?",
     );
 
-    // Show the notification for a reasonable amount of time
-    await new Promise((r) => setTimeout(r, READABLE_TIMEOUT));
+    if (!proceed) {
+      ctx.ui.notify(sessionSwitchCancelledNotice(name), "warning");
+      return { cancel: true };
+    }
+    // Explicit consent: stop all load feedback now — after the switch
+    // this instance's ctx is stale.
+    this.stopInflightLoads();
   }
 
   /**
@@ -249,8 +283,21 @@ export class EventManager {
     const server = this.serverManager.getServer(model);
     const sse = server?.sse;
     const hasSSE = sse && (await sse.probeSSE());
-    let cleanupProgress = () => {};
     let heartbeat: ReturnType<typeof setInterval> | null = null;
+    // Set once this load is stopped (session switch proceeding): kills the
+    // feedback loop and makes the post-load continuation a no-op. The HTTP
+    // load itself still completes — llama-server ends up loaded; the new
+    // session's autoload rejoins it (load() is idempotent).
+    let stopped = false;
+    const cleanups = new Set<() => void>();
+    const stop = () => {
+      stopped = true;
+      for (const cleanup of cleanups) cleanup();
+    };
+    // The switch path must reach these closures: an un-cleaned timer or SSE
+    // callback would fire on a stale ctx after the switch and crash the
+    // process (errors thrown in timer callbacks are uncaught).
+    this.loadCleanups.add(stop);
 
     // Heartbeat: periodic elapsed-time updates. Bridges the gap caused by
     // async SSE connection setup and server-side delays before the first
@@ -260,19 +307,27 @@ export class EventManager {
     const startedAt = Date.now();
     const interval = await this.settings.resolvePollingInterval();
     const startHeartbeat = () => {
+      stopHeartbeat();
       heartbeat = setInterval(() => {
+        if (stopped) return;
         const seconds = Math.round((Date.now() - startedAt) / 1000);
         ctx.ui.notify(loadingModelPolling(model.name, seconds), "info");
       }, interval);
     };
+    const stopHeartbeat = () => {
+      if (heartbeat !== null) clearInterval(heartbeat);
+      heartbeat = null;
+    };
+    cleanups.add(stopHeartbeat);
     startHeartbeat();
     ctx.ui.notify(loadingModelPolling(model.name, 0), "info");
 
     if (hasSSE) {
-      cleanupProgress = sse.subscribeToProgress(
+      const unsubscribe = sse.subscribeToProgress(
         model.id,
         (percentage, stage) => {
-          clearInterval(heartbeat ?? 0);
+          if (stopped) return;
+          stopHeartbeat();
           ctx.ui.notify(
             loadingModelProgress(model.name, percentage, stage),
             "info",
@@ -280,12 +335,14 @@ export class EventManager {
           startHeartbeat();
         },
       );
+      cleanups.add(unsubscribe);
     }
 
     // Execute the loading process
     const loadPromise = (async () => {
       await model.load();
 
+      if (stopped) return;
       ctx.ui.notify(modelReady(model.name), "info");
 
       // Switch the loaded model in Pi's registry
@@ -299,19 +356,21 @@ export class EventManager {
     try {
       await loadPromise;
     } catch (err) {
-      ctx.ui.notify(errorMessage(err), "error");
+      if (!stopped) ctx.ui.notify(errorMessage(err), "error");
     } finally {
-      clearInterval(heartbeat ?? 0);
-      cleanupProgress();
+      stop();
+      this.loadCleanups.delete(stop);
       this.inflightTracker.inflightModels.delete(model);
       this.inflightTracker.reset();
       this.inflightTracker.inflightPromise = null;
 
-      // Re-scan providers so the model registry reflects the new state
-      await this.serverManager.update(pi);
+      if (!stopped) {
+        // Re-scan providers so the model registry reflects the new state
+        await this.serverManager.update(pi);
 
-      ctx.ui.setStatus(PROVIDER_NAME, " ");
-      ctx.ui.setStatus(PROVIDER_NAME, undefined);
+        ctx.ui.setStatus(PROVIDER_NAME, " ");
+        ctx.ui.setStatus(PROVIDER_NAME, undefined);
+      }
     }
   }
 

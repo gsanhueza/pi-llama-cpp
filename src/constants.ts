@@ -42,11 +42,6 @@ export const ENDPOINT_PREFIX = "/v1";
 export const FALLBACK_CTX = 128000;
 
 /**
- * Reasonable time (ms) to read notifications if context goes stale
- */
-export const READABLE_TIMEOUT = 15000;
-
-/**
  * Thinking budgets to send to the server, depending on user-selected level in Pi.
  */
 export const THINKING_BUDGETS = {

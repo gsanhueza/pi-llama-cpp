@@ -51,16 +51,26 @@ export const timeoutMessage = (baseUrl: string, timeout: number): string =>
   );
 
 /**
- * Generates a warning message when a session changes during a model load.
+ * Generates the dialog prompt shown when a session switch is attempted
+ * during a model load. Blocking: the user decides how to proceed.
  *
- * @param modelName The name of the model that was loading.
+ * @param modelName The name of the model that is loading.
  */
 export const sessionSwitchWarning = (modelName: string): string =>
   warnUser(
-    `Session change detected while '${modelName}' was still loading.`,
-    "Model load will continue in the background, but UI might not update.",
-    "",
-    "Verify that your new model is loaded, or use /models to re-select it afterwards.",
+    `Session change detected while '${modelName}' is still loading.`,
+    "The load keeps running in the background, but the new session's UI won't track it.",
+  );
+
+/**
+ * Generates the notice shown when the user cancels a session switch
+ * during a model load.
+ *
+ * @param modelName The name of the model that is loading.
+ */
+export const sessionSwitchCancelledNotice = (modelName: string): string =>
+  warnUser(
+    `Switch cancelled — waiting for '${modelName}' to finish loading in this session.`,
   );
 
 /**
