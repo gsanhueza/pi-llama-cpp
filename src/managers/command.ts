@@ -76,7 +76,7 @@ export class CommandManager {
     completionTracker: CompletionTracker,
   ) {
     this.infoMenu = new InfoMenu(serverManager);
-    this.unloadMenu = new UnloadMenu(serverManager, eventManager);
+    this.unloadMenu = new UnloadMenu(serverManager);
     this.reloadMenu = new ReloadMenu(serverManager, eventManager);
     this.rushMenu = new RushMenu(settings, completionTracker);
     this.settingsMenu = new SettingsMenu(settings);

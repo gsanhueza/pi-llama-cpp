@@ -3,7 +3,6 @@ import type {
   ExtensionCommandContext,
 } from "@earendil-works/pi-coding-agent";
 import { unloadingAllModels, unloadedAllModels } from "../../ui/notifyMessages";
-import type { EventManager } from "../events";
 import type { ServerManager } from "../server";
 import { BaseMenu } from "./base";
 
@@ -15,10 +14,7 @@ import { BaseMenu } from "./base";
 export class UnloadMenu extends BaseMenu {
   protected label = "unload";
 
-  constructor(
-    private readonly serverManager: ServerManager,
-    _eventManager: EventManager, // reserved for future use
-  ) {
+  constructor(private readonly serverManager: ServerManager) {
     super();
   }
 
