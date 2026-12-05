@@ -13,33 +13,6 @@ export class RouterServer extends Server {
   override mode: Mode = Mode.ROUTER;
 
   /**
-   * Resolves capabilities using `/props` with a fallback to `/v1/models`
-   * architecture input_modalities.
-   *
-   * @param modelId — The model ID.
-   * @returns The resolved capabilities.
-   */
-  override async getCapabilities(
-    modelId: string,
-  ): Promise<("text" | "image")[]> {
-    const overridden = this.findOverrideForModel(modelId)?.capabilities;
-    if (overridden) return overridden;
-
-    try {
-      const { modalities } = await this.fetchModelProps(modelId);
-      return modalities.vision ? ["text", "image"] : ["text"];
-    } catch {
-      const { data } = await this.fetchModels();
-      const model = data.find((d) => d.id === modelId);
-      if (!model) return ["text"];
-      const input_modalities = model.architecture?.input_modalities ?? ["text"];
-      return input_modalities.filter(
-        (mod): mod is "text" | "image" => mod === "text" || mod === "image",
-      );
-    }
-  }
-
-  /**
    * Orchestrate model loading (HTTP call + SSE or polling wait).
    *
    * @param modelId — The model ID to load.
