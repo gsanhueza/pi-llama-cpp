@@ -66,6 +66,16 @@ describe("LegacyServer", () => {
       expect(caps).toEqual(["text", "image"]);
     });
 
+    it("should return text-only when the /v1/models fallback list is empty", async () => {
+      mockRpc
+        .mockRejectedValueOnce(new Error("401 Unauthorized"))
+        .mockResolvedValueOnce({ models: [] });
+
+      const server = createServer();
+
+      expect(await server.getCapabilities("test-model")).toEqual(["text"]);
+    });
+
     it("should return text-only when capabilities has no multimodal", async () => {
       mockRpc
         .mockRejectedValueOnce(new Error("401 Unauthorized"))
@@ -129,6 +139,15 @@ describe("LegacyServer", () => {
       const ctx = await server.getContextSize("test-model");
 
       expect(ctx).toBe(FALLBACK_CTX);
+    });
+
+    it("should return FALLBACK_CTX when the models list is empty", async () => {
+      mockRpc.mockResolvedValueOnce({ n_ctx: 4096 }); // /props
+      mockRpc.mockResolvedValueOnce({ data: [] }); // /v1/models
+
+      const server = createServer();
+
+      expect(await server.getContextSize("test-model")).toBe(FALLBACK_CTX);
     });
 
     it("should use override when set", async () => {

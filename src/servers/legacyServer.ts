@@ -42,7 +42,8 @@ export class LegacyServer extends Server {
     } catch {
       // Legacy fallback
       const { models } = await this.fetchModels();
-      const [{ capabilities }] = models!;
+      if (!models || models.length === 0) return ["text"];
+      const [{ capabilities }] = models;
       const hasImage = capabilities.includes("multimodal");
 
       return hasImage ? ["text", "image"] : ["text"];
@@ -62,6 +63,7 @@ export class LegacyServer extends Server {
 
     const props = await this.fetchModelProps(modelId);
     const { data } = await this.fetchModels();
+    if (data.length === 0) return FALLBACK_CTX;
     const { n_ctx } = props as unknown as { n_ctx: number };
     const [{ max_model_len }] = data as unknown as {
       max_model_len: number;

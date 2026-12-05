@@ -67,4 +67,10 @@ describe("detectMode", () => {
       ),
     ).toBe(Mode.SINGLE);
   });
+
+  it("should return SINGLE for an empty models list", () => {
+    expect(
+      detectMode(singleProps as PropsEndpoint | LlamaSwapPropsError, []),
+    ).toBe(Mode.SINGLE);
+  });
 });
