@@ -77,4 +77,24 @@ describe("ServerFactory.create", () => {
 
     expect(resolver.resolveApiKey).toHaveBeenCalledWith("my-custom-id");
   });
+
+  it("should report UNREACHABLE when /v1/models responds 200 without a data array", async () => {
+    const resolver = makeResolverStub();
+
+    const factory = new ServerFactory();
+    const result = await factory.create(
+      resolver,
+      { baseUrl: "http://127.0.0.1:9931" },
+      1000,
+      stubFetch(async (url: string) => {
+        if (url.includes("/health"))
+          return { ok: true, status: 200, json: async () => ({}) };
+        // Backend down behind a proxy: 200 but no OpenAI-shaped body
+        return { ok: true, status: 200, json: async () => ({ models: [] }) };
+      }),
+    );
+
+    expect(result.status).toBe(ServerStatus.UNREACHABLE);
+    expect(result.server).toBeNull();
+  });
 });

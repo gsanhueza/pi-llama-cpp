@@ -105,10 +105,17 @@ export class ServerFactory {
       return { server: null, status: ServerStatus.UNREACHABLE };
     }
 
+    // Malformed /v1/models body (e.g. proxy answering 200 while the backend
+    // is down): no data array means no mode detection — reachable but broken.
+    const modelsData = auth.value?.data;
+    if (!Array.isArray(modelsData)) {
+      return { server: null, status: ServerStatus.UNREACHABLE };
+    }
+
     // Mode detection
     const mode = detectMode(
       props.status === "fulfilled" ? props.value : ({} as PropsEndpoint),
-      auth.value.data,
+      modelsData,
     );
 
     const Ctor =
