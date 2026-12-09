@@ -59,6 +59,34 @@ describe("detectMode", () => {
     ).toBe(Mode.LEGACY);
   });
 
+  it("should detect LEGACY from the legacy props shape without build_info", () => {
+    // Old llama.cpp builds: props carries model_path/model_alias but no build_info
+    const legacyProps = {
+      model_alias: "/models/granite.gguf",
+      model_path: "/models/granite.gguf",
+      default_generation_settings: { n_ctx: 4096 },
+    } as unknown as PropsEndpoint;
+    expect(
+      detectMode(
+        legacyProps,
+        data({ id: "/models/granite.gguf", max_model_len: 4000 } as Record<
+          string,
+          unknown
+        >),
+      ),
+    ).toBe(Mode.LEGACY);
+  });
+
+  it("should fall back to SINGLE for the legacy props shape without max_model_len", () => {
+    const legacyProps = {
+      model_alias: "/models/granite.gguf",
+      model_path: "/models/granite.gguf",
+    } as unknown as PropsEndpoint;
+    expect(detectMode(legacyProps, data({ id: "/models/granite.gguf" }))).toBe(
+      Mode.SINGLE,
+    );
+  });
+
   it("should fall back to SINGLE otherwise", () => {
     expect(
       detectMode(
@@ -72,5 +100,29 @@ describe("detectMode", () => {
     expect(
       detectMode(singleProps as PropsEndpoint | LlamaSwapPropsError, []),
     ).toBe(Mode.SINGLE);
+  });
+
+  it("should return UNMANAGED when /props fetch failed (undefined)", () => {
+    expect(detectMode(undefined, data({ id: "m" }))).toBe(Mode.GENERIC);
+  });
+
+  it("should return UNMANAGED for an unrecognized props shape", () => {
+    // JSON catch-all: resolves 200 but carries no llama.cpp discriminator
+    expect(
+      detectMode(
+        { status: "ok" } as unknown as PropsEndpoint,
+        data({ id: "m" }),
+      ),
+    ).toBe(Mode.GENERIC);
+  });
+
+  it("should still detect LLAMASWAP/ROUTER before the shape gate", () => {
+    // Even with an empty models list, the discriminators win
+    expect(
+      detectMode(llamaSwapProps as PropsEndpoint | LlamaSwapPropsError, []),
+    ).toBe(Mode.LLAMASWAP);
+    expect(
+      detectMode(routerProps as PropsEndpoint | LlamaSwapPropsError, []),
+    ).toBe(Mode.ROUTER);
   });
 });

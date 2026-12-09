@@ -229,6 +229,14 @@ describe("LlamaSwapServer", () => {
       expect(caps).toEqual(["text"]);
     });
 
+    it("should return text-only instead of rejecting when the fetch fails", async () => {
+      mockRpc.mockRejectedValueOnce(new Error("models error"));
+
+      const server = createServer();
+
+      expect(await server.getCapabilities("test-model")).toEqual(["text"]);
+    });
+
     it("should use override when set", async () => {
       const server = createServer({
         overrides: { "test-model": { capabilities: ["text", "image"] } },

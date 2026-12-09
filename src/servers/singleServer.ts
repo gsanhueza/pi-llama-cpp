@@ -1,6 +1,6 @@
 import { FALLBACK_CTX } from "../constants";
 import { Mode } from "../enums/mode";
-import { Server } from "./server";
+import { LlamaCppServer } from "./llamaCppServer";
 
 /**
  * Server subclass for standard llama.cpp servers (single-model mode).
@@ -9,7 +9,7 @@ import { Server } from "./server";
  * resolves context size from `/v1/models` meta, and uses the standard
  * `/props` endpoint for status. Unloading is not supported (no-op).
  */
-export class SingleServer extends Server {
+export class SingleServer extends LlamaCppServer {
   override mode: Mode = Mode.SINGLE;
 
   /**

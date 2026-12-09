@@ -1,6 +1,6 @@
 import { FALLBACK_CTX } from "../constants";
 import { Mode } from "../enums/mode";
-import { Server } from "./server";
+import { LlamaCppServer } from "./llamaCppServer";
 
 /**
  * Server subclass for legacy llama.cpp servers (e.g. `ik_llama.cpp`).
@@ -9,7 +9,7 @@ import { Server } from "./server";
  * (max_model_len), falling back to the legacy single-server path
  * for capabilities. Unloading is not supported (no-op).
  */
-export class LegacyServer extends Server {
+export class LegacyServer extends LlamaCppServer {
   override mode: Mode = Mode.LEGACY;
 
   /**
@@ -34,19 +34,22 @@ export class LegacyServer extends Server {
     const overridden = this.findOverrideForModel(modelId)?.capabilities;
     if (overridden) return overridden;
 
+    // The fallback fetch is guarded too: a resolver must never reject.
     try {
-      // Try standard path first
       const { modalities } = await this.fetchModelProps(modelId);
 
       return modalities.vision ? ["text", "image"] : ["text"];
     } catch {
-      // Legacy fallback
-      const { models } = await this.fetchModels();
-      if (!models || models.length === 0) return ["text"];
-      const [{ capabilities }] = models;
-      const hasImage = capabilities.includes("multimodal");
+      try {
+        const { models } = await this.fetchModels();
+        if (!models || models.length === 0) return ["text"];
+        const [{ capabilities }] = models;
+        const hasImage = capabilities.includes("multimodal");
 
-      return hasImage ? ["text", "image"] : ["text"];
+        return hasImage ? ["text", "image"] : ["text"];
+      } catch {
+        return ["text"];
+      }
     }
   }
 
@@ -61,15 +64,19 @@ export class LegacyServer extends Server {
     const overridden = this.findOverrideForModel(modelId)?.contextSize;
     if (overridden && overridden > 0) return overridden;
 
-    const props = await this.fetchModelProps(modelId);
-    const { data } = await this.fetchModels();
-    if (data.length === 0) return FALLBACK_CTX;
-    const { n_ctx } = props as unknown as { n_ctx: number };
-    const [{ max_model_len }] = data as unknown as {
-      max_model_len: number;
-    }[];
-    const contextSize = max_model_len === 0 ? n_ctx : max_model_len;
+    try {
+      const props = await this.fetchModelProps(modelId);
+      const { data } = await this.fetchModels();
+      if (data.length === 0) return FALLBACK_CTX;
+      const { n_ctx } = props as unknown as { n_ctx: number };
+      const [{ max_model_len }] = data as unknown as {
+        max_model_len: number;
+      }[];
+      const contextSize = max_model_len === 0 ? n_ctx : max_model_len;
 
-    return contextSize ?? FALLBACK_CTX;
+      return contextSize ?? FALLBACK_CTX;
+    } catch {
+      return FALLBACK_CTX;
+    }
   }
 }

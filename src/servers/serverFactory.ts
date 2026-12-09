@@ -10,7 +10,8 @@ import { LegacyServer } from "../servers/legacyServer";
 import { LlamaSwapServer } from "../servers/llamaSwapServer";
 import { RouterServer } from "../servers/routerServer";
 import { Server } from "./server";
-import { SingleServer } from "../servers/singleServer";
+import { GenericServer } from "./genericServer";
+import { SingleServer } from "./singleServer";
 import { detectMode } from "../utils/detectMode";
 import type { ModelsEndpoint } from "../interfaces/endpoints/models";
 import type { PropsEndpoint } from "../interfaces/endpoints/props";
@@ -112,9 +113,10 @@ export class ServerFactory {
       return { server: null, status: ServerStatus.UNREACHABLE };
     }
 
-    // Mode detection
+    // Mode detection — a rejected props fetch (e.g. HTML from an SPA
+    // catch-all) signals undefined → GENERIC.
     const mode = detectMode(
-      props.status === "fulfilled" ? props.value : ({} as PropsEndpoint),
+      props.status === "fulfilled" ? props.value : undefined,
       modelsData,
     );
 
@@ -124,7 +126,8 @@ export class ServerFactory {
         [Mode.LEGACY]: LegacyServer,
         [Mode.SINGLE]: SingleServer,
         [Mode.LLAMASWAP]: LlamaSwapServer,
-      }[mode] ?? SingleServer;
+        [Mode.GENERIC]: GenericServer,
+      }[mode] ?? GenericServer;
 
     return {
       server: new Ctor(resolver, options, apiClient),

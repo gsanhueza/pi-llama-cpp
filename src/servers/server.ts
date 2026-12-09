@@ -3,16 +3,12 @@ import {
   API_KEY_PLACEHOLDER,
   ENDPOINT_PREFIX,
   PROVIDER_NAME,
+  THINKING_LEVELS,
 } from "../constants";
 import { Mode } from "../enums/mode";
 import { ServerStatus } from "../enums/serverStatus";
 import { Status } from "../enums/status";
 import { ModelsEndpoint } from "../interfaces/endpoints/models";
-import {
-  LlamaSwapPropsError,
-  PropsEndpoint,
-  PropsModelEndpoint,
-} from "../interfaces/endpoints/props";
 import type {
   ServerOptions,
   ServerSettingsResolver,
@@ -20,7 +16,6 @@ import type {
 import type { ModelOverride } from "../interfaces/settings";
 import { Model } from "../models/model";
 import { LlamaServerChannel } from "../sse/llamaServerChannel";
-import { detectMode } from "../utils/detectMode";
 import { ServerIds } from "../utils/serverIds";
 
 /**
@@ -111,11 +106,9 @@ export abstract class Server {
       this.resolver,
     );
 
+    // Mode classification is owned by ServerFactory — initialize() only
+    // presents the server to pi as a provider.
     const { data } = await this.fetchModels();
-    const props = await this.fetchServerProps().catch(
-      () => ({}) as PropsEndpoint,
-    );
-    this.mode = detectMode(props, data);
 
     // Setup models
     const models: Model[] = data.map((m) => new Model(m, this));
@@ -169,49 +162,22 @@ export abstract class Server {
   }
 
   /**
-   * Resolves the status of a model by querying `/props?model=<id>`.
+   * Resolves the status of a model. Implemented by subclasses (the
+   * llama.cpp family queries `/props?model=<id>`; unmanaged servers report
+   * UNMANAGED unconditionally).
    *
    * @param modelId — The model ID to check.
    * @returns The resolved status.
    */
-  async getModelStatus(modelId: string): Promise<Status> {
-    try {
-      const { is_sleeping, error } = await this.fetchModelProps(modelId);
-      if (is_sleeping) return Status.SLEEPING;
-      if (!error) return Status.LOADED;
-      if (error.code === 503) return Status.LOADING;
-      if (error.code === 400 && error.message === "model is not loaded")
-        return Status.UNLOADED;
-      return Status.FAILED;
-    } catch {
-      return Status.FAILED;
-    }
-  }
+  abstract getModelStatus(modelId: string): Promise<Status>;
 
   /**
-   * Resolves the capabilities of a model by querying `/props?model=<id>`,
-   * falling back to `/v1/models` if props is unavailable.
+   * Resolves the capabilities of a model. Implemented by subclasses.
    *
    * @param modelId — The model ID to check.
    * @returns The resolved capabilities.
    */
-  async getCapabilities(modelId: string): Promise<("text" | "image")[]> {
-    const overridden = this.findOverrideForModel(modelId)?.capabilities;
-    if (overridden) return overridden;
-
-    try {
-      const { modalities } = await this.fetchModelProps(modelId);
-      return modalities.vision ? ["text", "image"] : ["text"];
-    } catch {
-      const { data } = await this.fetchModels();
-      const model = data.find((d) => d.id === modelId);
-      if (!model) return ["text"];
-      const input_modalities = model.architecture?.input_modalities ?? ["text"];
-      return input_modalities.filter(
-        (mod): mod is "text" | "image" => mod === "text" || mod === "image",
-      );
-    }
-  }
+  abstract getCapabilities(modelId: string): Promise<("text" | "image")[]>;
 
   /**
    * Mode-aware context size resolution. Implemented by subclasses.
@@ -219,38 +185,25 @@ export abstract class Server {
   abstract getContextSize(modelId: string): Promise<number>;
 
   /**
-   * Thinking level map, as reported by llama.cpp's server
+   * Thinking level map, as supported by the model. Implemented by
+   * subclasses (falls back to all options when unknown).
    *
    * @param modelId — The model ID to check.
-   * @returns The thinking level map, as supported by the model (falls back to all options)
+   * @returns The thinking level map.
    */
-  async getThinkingLevelMap(
+  abstract getThinkingLevelMap(
     modelId: string,
-  ): Promise<Record<string, string | null>> {
-    const levels = ["minimal", "low", "medium", "high", "xhigh", "max"];
-    let supported = [...levels];
+  ): Promise<Record<string, string | null>>;
 
-    try {
-      // Check if the model supports specific efforts
-      const { chat_template_caps } = await this.fetchModelProps(modelId);
-
-      // Only narrow to reported levels when the array has values; empty or absent
-      // means the template supports reasoning effort but can't distinguish levels.
-      const { supports_reasoning_effort, reasoning_effort_levels } =
-        chat_template_caps;
-      if (supports_reasoning_effort && reasoning_effort_levels?.length) {
-        supported = reasoning_effort_levels;
-      }
-    } catch {
-      // Fallback to every level
-    }
-
-    const mapBuilder = (acc: Record<string, string | null>, curr: string) => {
-      acc[curr] = supported.includes(curr) ? curr : null;
-      return acc;
-    };
-
-    return levels.reduce(mapBuilder, {});
+  /**
+   * Builds the full thinking-level map — the fallback for modes that can't
+   * narrow the levels for a specific model (lifecycle unknown, or the
+   * server's /props would trigger unwanted loads).
+   *
+   * @returns A map with every level supported.
+   */
+  protected defaultThinkingLevelMap(): Record<string, string | null> {
+    return Object.fromEntries(THINKING_LEVELS.map((l) => [l, l]));
   }
 
   /**
@@ -340,31 +293,6 @@ export abstract class Server {
   }
 
   /**
-   * Fetches general properties of the server.
-   * llama-server returns {@link PropsEndpoint}; llama-swap returns
-   * {@link LlamaSwapPropsError} (an error response with a `src` discriminator).
-   *
-   * @return The server properties
-   */
-  async fetchServerProps(): Promise<PropsEndpoint | LlamaSwapPropsError> {
-    return await this.apiClient.get<PropsEndpoint | LlamaSwapPropsError>(
-      "/props?autoload=false",
-    );
-  }
-
-  /**
-   * Fetches properties of a specific model from the server
-   *
-   * @param modelId The ID of the specified model
-   * @return The properties of the specified model
-   */
-  async fetchModelProps(modelId: string): Promise<PropsModelEndpoint> {
-    return await this.apiClient.get<PropsModelEndpoint>(
-      `/props?model=${modelId}&autoload=false`,
-    );
-  }
-
-  /**
    * Resolves the override for a given model ID using prefix matching.
    *
    * Keys in the overrides map are treated as prefix filters — a model ID
@@ -435,5 +363,21 @@ export abstract class Server {
       err instanceof Error &&
       (err.name === "TimeoutError" || err.name === "AbortError")
     );
+  }
+
+  /**
+   * Filters OpenAI `input_modalities` down to the supported set, degrading
+   * to ["text"] when absent or empty.
+   *
+   * @param mods — Raw `input_modalities` from `/v1/models` architecture.
+   * @returns The supported modalities, never empty.
+   */
+  static resolveInputModalities(
+    mods?: ("text" | "image" | "audio")[],
+  ): ("text" | "image")[] {
+    const out = mods?.filter(
+      (m): m is "text" | "image" => m === "text" || m === "image",
+    );
+    return out?.length ? out : ["text"];
   }
 }

@@ -42,6 +42,20 @@ export const ENDPOINT_PREFIX = "/v1";
 export const FALLBACK_CTX = 128000;
 
 /**
+ * Reasoning effort levels understood by llama.cpp's chat templates, in order.
+ * Serves as the full fallback set when a server can't narrow the levels for
+ * a specific model.
+ */
+export const THINKING_LEVELS = [
+  "minimal",
+  "low",
+  "medium",
+  "high",
+  "xhigh",
+  "max",
+] as const;
+
+/**
  * Thinking budgets to send to the server, depending on user-selected level in Pi.
  */
 export const THINKING_BUDGETS = {

@@ -4,4 +4,5 @@ export enum Mode {
   SINGLE = "single",
   LEGACY = "legacy",
   LLAMASWAP = "llama-swap",
+  GENERIC = "generic",
 }

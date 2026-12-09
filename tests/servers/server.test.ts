@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { API_KEY_PLACEHOLDER } from "../../src/constants";
 import { Server } from "../../src/servers/server";
 import { createMockServer } from "../mocks/server";
-import { mockResolver, mockServerOptions } from "../mocks/server";
 import type { CreateMockServerOptions } from "../mocks/server";
 import { createRpcFetch } from "../mocks/rpc";
 import { createMockRpc } from "../mocks/mockRpc";
@@ -147,259 +146,9 @@ describe("Server fetchModels", () => {
   });
 });
 
-describe("Server fetchModelProps", () => {
-  it("should call the /props endpoint with model id", async () => {
-    mockRpc.mockResolvedValueOnce({
-      is_sleeping: false,
-      default_generation_settings: {},
-      total_slots: 1,
-      model_alias: "test",
-      model_path: "/path/to/model.gguf",
-      modalities: { vision: false, audio: false },
-      media_marker: "",
-      endpoint_slots: false,
-      endpoint_props: false,
-      endpoint_metrics: false,
-      webui: false,
-      webui_settings: {},
-      chat_template: "",
-      chat_template_caps: {},
-      bos_token: "",
-      eos_token: "",
-      build_info: "",
-    });
-
-    const server = createRpcServer();
-    const result = await server.fetchModelProps("test-model");
-
-    expect(result.is_sleeping).toBe(false);
-    expect(mockRpc).toHaveBeenCalledWith(
-      "/props?model=test-model&autoload=false",
-    );
-  });
-});
-
-describe("Server getThinkingLevelMap", () => {
-  it("should return all levels as supported when /props fails", async () => {
-    mockRpc.mockRejectedValueOnce(new Error("props error"));
-
-    const server = createRpcServer();
-    const result = await server.getThinkingLevelMap("test-model");
-
-    expect(result).toEqual({
-      minimal: "minimal",
-      low: "low",
-      medium: "medium",
-      high: "high",
-      xhigh: "xhigh",
-      max: "max",
-    });
-  });
-
-  it("should return all levels as supported when effort not supported", async () => {
-    mockRpc.mockResolvedValueOnce({
-      chat_template_caps: { supports_reasoning_effort: false },
-    });
-
-    const server = createRpcServer();
-    const result = await server.getThinkingLevelMap("test-model");
-
-    expect(result).toEqual({
-      minimal: "minimal",
-      low: "low",
-      medium: "medium",
-      high: "high",
-      xhigh: "xhigh",
-      max: "max",
-    });
-  });
-
-  it("should mark unsupported levels as null when effort is supported", async () => {
-    mockRpc.mockResolvedValueOnce({
-      chat_template_caps: {
-        supports_reasoning_effort: true,
-        reasoning_effort_levels: ["low", "medium", "high"],
-      },
-    });
-
-    const server = createRpcServer();
-    const result = await server.getThinkingLevelMap("test-model");
-
-    expect(result).toEqual({
-      minimal: null,
-      low: "low",
-      medium: "medium",
-      high: "high",
-      xhigh: null,
-      max: null,
-    });
-  });
-
-  it("should fall back to all levels when reasoning_effort_levels is empty", async () => {
-    mockRpc.mockResolvedValueOnce({
-      chat_template_caps: {
-        supports_reasoning_effort: true,
-        reasoning_effort_levels: [],
-      },
-    });
-
-    const server = createRpcServer();
-    const result = await server.getThinkingLevelMap("test-model");
-
-    expect(result).toEqual({
-      minimal: "minimal",
-      low: "low",
-      medium: "medium",
-      high: "high",
-      xhigh: "xhigh",
-      max: "max",
-    });
-  });
-
-  it("should fall back to all levels when reasoning_effort_levels is absent", async () => {
-    mockRpc.mockResolvedValueOnce({
-      chat_template_caps: {
-        supports_reasoning_effort: true,
-      },
-    });
-
-    const server = createRpcServer();
-    const result = await server.getThinkingLevelMap("test-model");
-
-    expect(result).toEqual({
-      minimal: "minimal",
-      low: "low",
-      medium: "medium",
-      high: "high",
-      xhigh: "xhigh",
-      max: "max",
-    });
-  });
-});
-
-describe("Server mode detection (via initialize)", () => {
-  it("should detect LLAMASWAP mode when /props returns src", async () => {
-    // initialize() calls fetchModels() first, then fetchServerProps()
-    mockRpc
-      .mockResolvedValueOnce({
-        data: [{ id: "test-model" }],
-        object: "list",
-      })
-      .mockResolvedValueOnce({
-        src: "llama-swap",
-        error: {
-          message: "no model id could be identified",
-          type: "invalid_request_error",
-          param: null,
-          code: "not_found",
-        },
-      });
-
-    const server = createRpcServer({
-      resolver: mockResolver,
-      options: mockServerOptions,
-      overrides: {
-        initialize: async () => {
-          await Server.prototype.initialize.call(server);
-        },
-      },
-    });
-    await server.initialize();
-  });
-});
-
-// ── Base class: getModelStatus (shared by Single, Legacy, Router) ──
-
-describe("Server getModelStatus", () => {
-  it("should return LOADED when not sleeping and no error", async () => {
-    mockRpc.mockResolvedValueOnce({ is_sleeping: false });
-    const server = createRpcServer();
-    expect(await server.getModelStatus("m")).toBe(Status.LOADED);
-  });
-
-  it("should return SLEEPING when is_sleeping is true", async () => {
-    mockRpc.mockResolvedValueOnce({ is_sleeping: true });
-    const server = createRpcServer();
-    expect(await server.getModelStatus("m")).toBe(Status.SLEEPING);
-  });
-
-  it("should return LOADING when error code is 503", async () => {
-    mockRpc.mockResolvedValueOnce({ error: { code: 503 } });
-    const server = createRpcServer();
-    expect(await server.getModelStatus("m")).toBe(Status.LOADING);
-  });
-
-  it("should return UNLOADED when model is not loaded", async () => {
-    mockRpc.mockResolvedValueOnce({
-      error: { code: 400, message: "model is not loaded" },
-    });
-    const server = createRpcServer();
-    expect(await server.getModelStatus("m")).toBe(Status.UNLOADED);
-  });
-
-  it("should return FAILED for other errors", async () => {
-    mockRpc.mockResolvedValueOnce({ error: { code: 500 } });
-    const server = createRpcServer();
-    expect(await server.getModelStatus("m")).toBe(Status.FAILED);
-  });
-
-  it("should return FAILED on exception", async () => {
-    mockRpc.mockRejectedValueOnce(new Error("network"));
-    const server = createRpcServer();
-    expect(await server.getModelStatus("m")).toBe(Status.FAILED);
-  });
-});
-
-// ── Base class: getCapabilities (shared by Single, Router) ──
-
-describe("Server getCapabilities", () => {
-  it("should return ['text','image'] when modalities.vision is true", async () => {
-    mockRpc.mockResolvedValueOnce({ modalities: { vision: true } });
-    const server = createRpcServer();
-    expect(await server.getCapabilities("m")).toEqual(["text", "image"]);
-  });
-
-  it("should return ['text'] when modalities.vision is false", async () => {
-    mockRpc.mockResolvedValueOnce({ modalities: { vision: false } });
-    const server = createRpcServer();
-    expect(await server.getCapabilities("m")).toEqual(["text"]);
-  });
-
-  it("should fall back to /v1/models when /props fails", async () => {
-    mockRpc
-      .mockRejectedValueOnce(new Error("props error"))
-      .mockResolvedValueOnce({
-        data: [
-          { id: "m", architecture: { input_modalities: ["text", "image"] } },
-        ],
-      });
-    const server = createRpcServer();
-    expect(await server.getCapabilities("m")).toEqual(["text", "image"]);
-  });
-
-  it("should return ['text'] when model not found in fallback", async () => {
-    mockRpc
-      .mockRejectedValueOnce(new Error("props error"))
-      .mockResolvedValueOnce({ data: [] });
-    const server = createRpcServer();
-    expect(await server.getCapabilities("m")).toEqual(["text"]);
-  });
-
-  it("should return ['text'] when model has no input_modalities", async () => {
-    mockRpc
-      .mockRejectedValueOnce(new Error("props error"))
-      .mockResolvedValueOnce({ data: [{ id: "m" }] });
-    const server = createRpcServer();
-    expect(await server.getCapabilities("m")).toEqual(["text"]);
-  });
-
-  it("should use override capabilities when set", async () => {
-    const server = createRpcServer({
-      options: { overrides: { m: { capabilities: ["text", "image"] } } },
-    });
-    expect(await server.getCapabilities("m")).toEqual(["text", "image"]);
-  });
-});
+// ── Base class: getModelStatus/getCapabilities/getThinkingLevelMap/fetchModelProps
+// moved to LlamaCppServer — their describes live in tests/servers/llamaCppServer.test.ts ──
+// former base-class describes moved to tests/servers/llamaCppServer.test.ts ──
 
 // ── Base class: findOverrideForModel ──
 
@@ -572,14 +321,16 @@ describe("Server unloadModel", () => {
 });
 
 describe("Server initialize", () => {
-  it("should continue when fetchServerProps throws", async () => {
+  it("should fetch models and populate them without probing /props (mode is factory-owned)", async () => {
+    mockRpc.mockResolvedValueOnce({ data: [{ id: "m" }], object: "list" });
+
     const server = createRpcServer();
-    mockRpc
-      .mockResolvedValueOnce({ data: [{ id: "m" }] }) // fetchModels
-      .mockRejectedValueOnce(new Error("props error")); // fetchServerProps
     server.initialize = Server.prototype.initialize;
     await server.initialize();
-    // should not throw — mode detection still works
+
+    expect(mockRpc).toHaveBeenCalledWith("/v1/models");
+    expect(mockRpc).not.toHaveBeenCalledWith("/props?autoload=false");
+    expect(server.models.map((m) => m.id)).toEqual(["m"]);
   });
 });
 

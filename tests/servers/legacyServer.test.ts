@@ -76,6 +76,16 @@ describe("LegacyServer", () => {
       expect(await server.getCapabilities("test-model")).toEqual(["text"]);
     });
 
+    it("should return text-only instead of rejecting when both fetches fail", async () => {
+      mockRpc
+        .mockRejectedValueOnce(new Error("props error"))
+        .mockRejectedValueOnce(new Error("models error"));
+
+      const server = createServer();
+
+      expect(await server.getCapabilities("test-model")).toEqual(["text"]);
+    });
+
     it("should return text-only when capabilities has no multimodal", async () => {
       mockRpc
         .mockRejectedValueOnce(new Error("401 Unauthorized"))
@@ -158,6 +168,14 @@ describe("LegacyServer", () => {
       const ctx = await server.getContextSize("test-model");
 
       expect(ctx).toBe(65536);
+    });
+
+    it("should return FALLBACK_CTX when /props fails (degradation, not throw)", async () => {
+      mockRpc.mockRejectedValueOnce(new Error("props error"));
+
+      const server = createServer();
+
+      expect(await server.getContextSize("test-model")).toBe(FALLBACK_CTX);
     });
   });
 

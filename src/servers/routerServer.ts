@@ -1,7 +1,7 @@
 import { FALLBACK_CTX } from "../constants";
 import { Mode } from "../enums/mode";
 import { Status } from "../enums/status";
-import { Server } from "./server";
+import { LlamaCppServer } from "./llamaCppServer";
 
 /**
  * Server subclass for llama.cpp routers (multi-model mode).
@@ -9,7 +9,7 @@ import { Server } from "./server";
  * Uses the same status resolution as `SingleServer` but extracts
  * context size from the model's CLI args when unloaded.
  */
-export class RouterServer extends Server {
+export class RouterServer extends LlamaCppServer {
   override mode: Mode = Mode.ROUTER;
 
   /**
@@ -107,13 +107,11 @@ export class RouterServer extends Server {
       }
     }
 
-    try {
-      await this.pollModelStatus(modelId, Status.UNLOADED);
-      const finalStatus = await this.getModelStatus(modelId);
-      if (finalStatus !== Status.UNLOADED) {
-        throw new Error(`Model unload failed: ${modelId}`);
-      }
-    } catch {
+    // Let pollModelStatus's specific timeoutError propagate — the generic
+    // replacement here would discard "timed out after X ms".
+    await this.pollModelStatus(modelId, Status.UNLOADED);
+    const finalStatus = await this.getModelStatus(modelId);
+    if (finalStatus !== Status.UNLOADED) {
       throw new Error(`Model unload failed: ${modelId}`);
     }
   }
@@ -138,23 +136,27 @@ export class RouterServer extends Server {
       }
     }
 
-    const { data } = await this.fetchModels();
-    const model = data.find((m) => m.id === modelId);
-    const args = model?.status?.args;
-    if (!args) return FALLBACK_CTX;
+    try {
+      const { data } = await this.fetchModels();
+      const model = data.find((m) => m.id === modelId);
+      const args = model?.status?.args;
+      if (!args) return FALLBACK_CTX;
 
-    const ctxIdx = args.indexOf("--ctx-size");
-    if (ctxIdx !== -1 && args.length > ctxIdx + 1) {
-      const parsed = parseInt(args[ctxIdx + 1], 10);
-      if (!isNaN(parsed)) return parsed;
+      const ctxIdx = args.indexOf("--ctx-size");
+      if (ctxIdx !== -1 && args.length > ctxIdx + 1) {
+        const parsed = parseInt(args[ctxIdx + 1], 10);
+        if (!isNaN(parsed)) return parsed;
+      }
+
+      const fitIdx = args.indexOf("--fit-ctx");
+      if (fitIdx !== -1 && args.length > fitIdx + 1) {
+        const parsed = parseInt(args[fitIdx + 1], 10);
+        if (!isNaN(parsed)) return parsed;
+      }
+
+      return FALLBACK_CTX;
+    } catch {
+      return FALLBACK_CTX;
     }
-
-    const fitIdx = args.indexOf("--fit-ctx");
-    if (fitIdx !== -1 && args.length > fitIdx + 1) {
-      const parsed = parseInt(args[fitIdx + 1], 10);
-      if (!isNaN(parsed)) return parsed;
-    }
-
-    return FALLBACK_CTX;
   }
 }

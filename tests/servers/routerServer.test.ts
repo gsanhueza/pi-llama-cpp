@@ -569,7 +569,7 @@ describe("RouterServer", () => {
       resolver.resolvePollingTimeout = vi.fn(async () => 100);
       server.unloadModel = RouterServer.prototype.unloadModel;
       await expect(server.unloadModel("m")).rejects.toThrow(
-        "Model unload failed: m",
+        "Model unloading timed out after 100 ms: m",
       );
     });
 
@@ -586,7 +586,7 @@ describe("RouterServer", () => {
       resolver.resolvePollingInterval = vi.fn(async () => 0);
       resolver.resolvePollingTimeout = vi.fn(async () => 100);
       await expect(server.unloadModel("m")).rejects.toThrow(
-        "Model unload failed: m",
+        "Model unloading timed out after 100 ms: m",
       );
     });
 

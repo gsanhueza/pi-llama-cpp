@@ -1,6 +1,6 @@
 # pi-llama-cpp
 
-A [Pi Coding Agent](https://pi.dev/) extension that connects to multiple [llama.cpp servers](https://github.com/ggml-org/llama.cpp) — router, single, legacy, or llama-swap — and manages their models directly from Pi.
+A [Pi Coding Agent](https://pi.dev/) extension that connects to multiple [llama.cpp servers](https://github.com/ggml-org/llama.cpp) — router, single, legacy, llama-swap, or unrecognized OpenAI-compatible servers (generic mode) — and manages their models directly from Pi.
 
 ## Features
 
@@ -8,7 +8,7 @@ A [Pi Coding Agent](https://pi.dev/) extension that connects to multiple [llama.
 - **Multiple server support** — connect to multiple llama.cpp servers simultaneously via `llamaSettings.servers` or semicolon-separated URLs
 - **Live status indicators** — see which models are loaded, loading, failed, sleeping, unloaded, or unmanaged with color-coded icons
 - **Load / unload / switch** — manage models directly from the Pi command palette
-- **Server mode support** — works with router, single, legacy, and llama-swap server configurations
+- **Server mode support** — works with router, single, legacy, and llama-swap server configurations, and degrades gracefully for unrecognized servers
 - **Image capabilities detection** — detects multimodal models automatically
 - **Flexible configuration** — via `llamaSettings`, environment variable, or legacy `llamaServerUrl`
 - **Auth support** — login into servers secured with an API key
@@ -34,14 +34,14 @@ pi install https://github.com/gsanhueza/pi-llama-cpp
 
 ## Status Indicators
 
-| Icon | Status    | Description                       |
-| ---- | --------- | --------------------------------- |
-| 🟢   | Loaded    | Model is active and ready to use  |
-| 🟡   | Loading   | Model is currently being loaded   |
-| 🔴   | Failed    | Model failed to load              |
-| 🔵   | Sleeping  | Model is available, but inactive  |
-| ⚪   | Unloaded  | Model is not loaded on the server |
-| 🟣   | Unmanaged | Model is remote peer (llama-swap) |
+| Icon | Status    | Description                                                 |
+| ---- | --------- | ----------------------------------------------------------- |
+| 🟢   | Loaded    | Model is active and ready to use                            |
+| 🟡   | Loading   | Model is currently being loaded                             |
+| 🔴   | Failed    | Model failed to load                                        |
+| 🔵   | Sleeping  | Model is available, but inactive                            |
+| ⚪   | Unloaded  | Model is not loaded on the server                           |
+| 🟣   | Unmanaged | Model is remote peer (llama-swap) or on an unmanaged server |
 
 > **Note**: The `Sleeping` status only shows when you start your server with `llama-server --sleep-idle-seconds <n> ...`.
 > This is a **llama.cpp server flag** that tells the server to put idle models to sleep after `n` seconds.
@@ -102,6 +102,15 @@ Use this when pointing at a running [llama-swap](https://github.com/mostlygeek/l
 - **Features:** Load/unload for local models, switch for peer models
 - **`/models unload`:** Unloads all local models; peer models are skipped
 - **Peer models:** Remote models from other llama-swap instances or bare llama.cpp servers. They show with a 🟣 (unmanaged) status and only support **Switch** (no load/unload), since llama-swap does not manage their lifecycle and does not expose a way to control it.
+
+### Generic mode
+
+Fallback for servers the extension can't classify — anything that answers `/v1/models` but doesn't expose llama.cpp's `/props` endpoints (e.g. other OpenAI-compatible gateways or proxies). Auto-detected when `/props` is missing, unparseable, or carries no recognizable llama.cpp/llama-swap shape.
+
+- **Setup:** Point the extension at the server — no llama.cpp flags required
+- **Context size:** Reads `meta.n_ctx` from `/v1/models` when available, otherwise the override or the default
+- **Features:** Switch only — the model lifecycle is unknown, so every model shows a 🟣 (unmanaged) status and load/unload are never attempted
+- **Capabilities / thinking levels:** Read from `/v1/models` when available; thinking levels fall back to all options
 
 ## Configuration
 

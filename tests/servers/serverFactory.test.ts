@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { ServerFactory } from "../../src/servers/serverFactory";
 import { ServerStatus } from "../../src/enums/serverStatus";
+import { GenericServer } from "../../src/servers/genericServer";
+import { RouterServer } from "../../src/servers/routerServer";
+import { LegacyServer } from "../../src/servers/legacyServer";
 import { makeResolverStub } from "../mocks/settings";
 
 /** Builds a fetchFn that returns the given response impl. */
@@ -96,5 +99,135 @@ describe("ServerFactory.create", () => {
 
     expect(result.status).toBe(ServerStatus.UNREACHABLE);
     expect(result.server).toBeNull();
+  });
+
+  it("should create a GenericServer when /props rejects (SPA catch-all HTML)", async () => {
+    const resolver = makeResolverStub();
+
+    const factory = new ServerFactory();
+    const result = await factory.create(
+      resolver,
+      { baseUrl: "http://127.0.0.1:9931" },
+      1000,
+      stubFetch(async (url: string) => {
+        if (url.includes("/health"))
+          return { ok: true, status: 200, json: async () => ({}) };
+        if (url.includes("/props"))
+          // HTML body: json() throws → rejection → UNMANAGED
+          return {
+            ok: true,
+            status: 200,
+            json: async () => {
+              throw new SyntaxError("Unexpected token '<'");
+            },
+          };
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ data: [{ id: "m" }] }),
+        };
+      }),
+    );
+
+    expect(result.status).toBe(ServerStatus.READY);
+    expect(result.server).toBeInstanceOf(GenericServer);
+  });
+
+  it("should create a GenericServer when /props resolves with an unrecognized shape", async () => {
+    const resolver = makeResolverStub();
+
+    const factory = new ServerFactory();
+    const result = await factory.create(
+      resolver,
+      { baseUrl: "http://127.0.0.1:9931" },
+      1000,
+      stubFetch(async (url: string) => {
+        if (url.includes("/health"))
+          return { ok: true, status: 200, json: async () => ({}) };
+        if (url.includes("/props"))
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ status: "ok" }),
+          };
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ data: [{ id: "m" }] }),
+        };
+      }),
+    );
+
+    expect(result.status).toBe(ServerStatus.READY);
+    expect(result.server).toBeInstanceOf(GenericServer);
+  });
+
+  it("should still create a RouterServer when /props reports a router role", async () => {
+    const resolver = makeResolverStub();
+
+    const factory = new ServerFactory();
+    const result = await factory.create(
+      resolver,
+      { baseUrl: "http://127.0.0.1:9931" },
+      1000,
+      stubFetch(async (url: string) => {
+        if (url.includes("/health"))
+          return { ok: true, status: 200, json: async () => ({}) };
+        if (url.includes("/props"))
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ role: "router", build_info: "b1" }),
+          };
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ data: [{ id: "m" }] }),
+        };
+      }),
+    );
+
+    expect(result.status).toBe(ServerStatus.READY);
+    expect(result.server).toBeInstanceOf(RouterServer);
+  });
+
+  it("should create a LegacyServer when /props has the legacy llama.cpp shape (no build_info)", async () => {
+    // Replicates the old llama.cpp build whose /v1/models is public while
+    // /props requires the key: props resolves, but carries no build_info —
+    // only the pre-build_info shape (model_path/model_alias).
+    const resolver = makeResolverStub();
+
+    const factory = new ServerFactory();
+    const result = await factory.create(
+      resolver,
+      { baseUrl: "http://127.0.0.1:9931" },
+      1000,
+      stubFetch(async (url: string) => {
+        if (url.includes("/health"))
+          return { ok: true, status: 200, json: async () => ({}) };
+        if (url.includes("/props"))
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              model_alias: "/models/granite.gguf",
+              model_path: "/models/granite.gguf",
+              default_generation_settings: { n_ctx: 4096 },
+              n_ctx: 4096,
+              total_slots: 1,
+            }),
+          };
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            data: [{ id: "/models/granite.gguf", max_model_len: 4000 }],
+          }),
+        };
+      }),
+    );
+
+    expect(result.status).toBe(ServerStatus.READY);
+    expect(result.server).toBeInstanceOf(LegacyServer);
   });
 });

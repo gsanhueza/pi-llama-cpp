@@ -64,11 +64,16 @@ export class LlamaSwapServer extends Server {
     const overridden = this.findOverrideForModel(modelId)?.capabilities;
     if (overridden) return overridden;
 
-    const { data } = await this.fetchModels();
-    const model = data.find((m) => m.id === modelId);
-    const inputModalities = model?.architecture?.input_modalities ?? [];
+    // Guarded like getContextSize: a resolver must never reject.
+    try {
+      const { data } = await this.fetchModels();
+      const model = data.find((m) => m.id === modelId);
+      const inputModalities = model?.architecture?.input_modalities ?? [];
 
-    return inputModalities.includes("image") ? ["text", "image"] : ["text"];
+      return inputModalities.includes("image") ? ["text", "image"] : ["text"];
+    } catch {
+      return ["text"];
+    }
   }
 
   /**
@@ -81,10 +86,15 @@ export class LlamaSwapServer extends Server {
     const overridden = this.findOverrideForModel(modelId)?.contextSize;
     if (overridden && overridden > 0) return overridden;
 
-    const { data } = await this.fetchModels();
-    const model = data.find((m) => m.id === modelId);
+    // A resolver must never reject — degrade to the fallback context size.
+    try {
+      const { data } = await this.fetchModels();
+      const model = data.find((m) => m.id === modelId);
 
-    return model?.meta?.n_ctx ?? FALLBACK_CTX;
+      return model?.meta?.n_ctx ?? FALLBACK_CTX;
+    } catch {
+      return FALLBACK_CTX;
+    }
   }
 
   /**
@@ -162,12 +172,7 @@ export class LlamaSwapServer extends Server {
   override getThinkingLevelMap(
     _modelId: string,
   ): Promise<Record<string, string | null>> {
-    const levels = ["minimal", "low", "medium", "high", "xhigh", "max"];
-    const map: Record<string, string | null> = {};
-    for (const level of levels) {
-      map[level] = level;
-    }
-    return Promise.resolve(map);
+    return Promise.resolve(this.defaultThinkingLevelMap());
   }
 
   /**

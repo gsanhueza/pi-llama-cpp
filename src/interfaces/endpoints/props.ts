@@ -2,7 +2,8 @@
  * The structure of llama-server's /props endpoint
  */
 export interface PropsEndpoint {
-  role: "router";
+  // Only routers report "router"; single/legacy values are unprobed.
+  role?: string;
   max_instances: number;
   models_autoload: boolean;
   model_alias: string;
