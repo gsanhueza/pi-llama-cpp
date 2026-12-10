@@ -166,6 +166,7 @@ Add this to your `.pi/settings.json` (project) or `~/.pi/agent/settings.json` (g
     "pollingTimeout": 60000,
     "serverTimeout": 1000,
     "showServerUrls": true,
+    "showServerModes": false,
     "enableSSE": true
   }
 }
@@ -195,6 +196,7 @@ With this config, the servers will appear in Pi as **Llama.cpp (Local Server)** 
 | `pollingTimeout`     | number  | `60000` | Max time (ms) to wait for model loading before giving up      |
 | `serverTimeout`      | number  | `1000`  | Timeout (ms) for server health checks and SSE probes          |
 | `showServerUrls`     | boolean | `true`  | Show `[Server: <url>]` suffix in the /models model list       |
+| `showServerModes`    | boolean | `false` | Show the server type, e.g. `(router)`, after the URL          |
 | `enableSSE`          | boolean | `true`  | Use SSE for model loading progress (falls back to polling)    |
 
 > **Note:** `serverTimeout` controls individual HTTP request timeouts (health checks, SSE probe). `pollingTimeout` controls the total wait time for a model to finish loading. Increase `serverTimeout` for slow/high-latency servers, and `pollingTimeout` for large models or slow hardware.

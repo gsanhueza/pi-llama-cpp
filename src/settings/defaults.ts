@@ -5,6 +5,7 @@ import { PollingIntervalSettingsItem } from "./items/pollingInterval";
 import { PollingTimeoutSettingsItem } from "./items/pollingTimeout";
 import { ReactToModelSelectSettingsItem } from "./items/reactToModelSelect";
 import { ServerTimeoutSettingsItem } from "./items/serverTimeout";
+import { ShowServerModesSettingsItem } from "./items/showServerModes";
 import { ShowServerUrlsSettingsItem } from "./items/showServerUrls";
 import { SortBySettingsItem } from "./items/sortBy";
 
@@ -20,5 +21,6 @@ export const SETTINGS_ITEMS: Record<string, SettingsItem<unknown>> = {
   pollingTimeout: new PollingTimeoutSettingsItem(),
   serverTimeout: new ServerTimeoutSettingsItem(),
   showServerUrls: new ShowServerUrlsSettingsItem(),
+  showServerModes: new ShowServerModesSettingsItem(),
   enableSSE: new EnableSSESettingsItem(),
 };

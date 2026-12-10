@@ -5,6 +5,7 @@ import { PollingIntervalSettingsItem } from "../../src/settings/items/pollingInt
 import { PollingTimeoutSettingsItem } from "../../src/settings/items/pollingTimeout";
 import { ReactToModelSelectSettingsItem } from "../../src/settings/items/reactToModelSelect";
 import { ServerTimeoutSettingsItem } from "../../src/settings/items/serverTimeout";
+import { ShowServerModesSettingsItem } from "../../src/settings/items/showServerModes";
 import { ShowServerUrlsSettingsItem } from "../../src/settings/items/showServerUrls";
 import { SortBySettingsItem } from "../../src/settings/items/sortBy";
 import type { ServerSettingsResolver } from "../../src/interfaces/server";
@@ -38,6 +39,9 @@ export const makeSettingsStub = (
     resolveSortBy: vi.fn(async () => SortBySettingsItem.defaultValue),
     resolveShowServerUrls: vi.fn(
       async () => ShowServerUrlsSettingsItem.defaultValue,
+    ),
+    resolveShowServerModes: vi.fn(
+      async () => ShowServerModesSettingsItem.defaultValue,
     ),
     resolveApiKey: vi.fn(() => API_KEY_PLACEHOLDER),
     resolveHeaders: vi.fn(() => ({})),

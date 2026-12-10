@@ -175,4 +175,11 @@ export interface LlamaSettings {
    * @default true
    */
   showServerUrls?: boolean;
+  /**
+   * Whether to show the server type, e.g. `(router)`, after the URL in the
+   * `[Server: <url>]` suffix of the /models model list (requires
+   * `showServerUrls`).
+   * @default false
+   */
+  showServerModes?: boolean;
 }

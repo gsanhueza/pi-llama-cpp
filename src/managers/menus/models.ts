@@ -2,7 +2,6 @@ import type {
   ExtensionAPI,
   ExtensionCommandContext,
 } from "@earendil-works/pi-coding-agent";
-import { PROVIDER_NAME } from "../../constants";
 import { modelReady } from "../../ui/notifyMessages";
 import { Action } from "../../enums/action";
 import { Status } from "../../enums/status";
@@ -143,11 +142,13 @@ export class ModelsMenu {
     models: Model[],
   ): Promise<Model | null> {
     const showServerUrls = await this.settings.resolveShowServerUrls();
+    const showServerModes = await this.settings.resolveShowServerModes();
 
     const labels = await Promise.all(
       models.map(async (model) => ({
         label: (await model.getLabel()).trim(),
         serverUrl: model.serverUrl,
+        mode: model.server.mode,
       })),
     );
 
@@ -159,14 +160,17 @@ export class ModelsMenu {
     const maxLength = Math.max(
       ...labels.map(({ label }) => graphemeLength(label)),
     );
-    const choices = labels.map(({ label, serverUrl }) => {
+    const choices = labels.map(({ label, serverUrl, mode }) => {
       const extraPadding = 2;
       const padLen = maxLength - graphemeLength(label) + extraPadding;
-      const serverSuffix = showServerUrls ? ` [Server: ${serverUrl}]` : "";
+      const modeSuffix = showServerModes ? ` (${mode})` : "";
+      const serverSuffix = showServerUrls
+        ? ` [Server: ${serverUrl}${modeSuffix}]`
+        : "";
       return `${label}${" ".repeat(padLen)}${serverSuffix}`;
     });
 
-    const choice = await ctx.ui.select(`${PROVIDER_NAME} models:`, choices);
+    const choice = await ctx.ui.select("Available models:", choices);
     if (!choice) return null;
     const idx = choices.indexOf(choice);
 

@@ -348,6 +348,12 @@ describe("resolveShowServerUrls", () => {
     expect(result).toBe(true);
   });
 
+  it("should return false (default) when showServerModes is not set", async () => {
+    const result = await manager.resolveShowServerModes();
+
+    expect(result).toBe(false);
+  });
+
   it("should return false when explicitly set to false", async () => {
     mockGetProjectSettings.mockReturnValue({
       llamaSettings: {
@@ -370,6 +376,30 @@ describe("resolveShowServerUrls", () => {
     const manager = SettingsService.create();
 
     expect(await manager.resolveShowServerUrls()).toBe(true);
+  });
+
+  it("should return false when showServerModes is explicitly set to false", async () => {
+    mockGetProjectSettings.mockReturnValue({
+      llamaSettings: {
+        showServerModes: false,
+      },
+    });
+
+    const manager = SettingsService.create();
+
+    expect(await manager.resolveShowServerModes()).toBe(false);
+  });
+
+  it("should return true when showServerModes is explicitly set to true", async () => {
+    mockGetProjectSettings.mockReturnValue({
+      llamaSettings: {
+        showServerModes: true,
+      },
+    });
+
+    const manager = SettingsService.create();
+
+    expect(await manager.resolveShowServerModes()).toBe(true);
   });
 
   it("should use global settings when no project config exists", async () => {

@@ -213,6 +213,7 @@ describe("CommandManager", () => {
         "pollingTimeout",
         "serverTimeout",
         "showServerUrls",
+        "showServerModes",
         "enableSSE",
       ]);
       // Booleans are displayed as on/off
@@ -245,6 +246,7 @@ describe("CommandManager", () => {
         pollingTimeout: 120000,
         serverTimeout: 500,
         showServerUrls: true,
+        showServerModes: false,
       };
 
       expect(SETTINGS_ITEMS["reactToModelSelect"].format(config)).toBe("on");
@@ -253,6 +255,7 @@ describe("CommandManager", () => {
       expect(SETTINGS_ITEMS["pollingTimeout"].format(config)).toBe("120s");
       expect(SETTINGS_ITEMS["serverTimeout"].format(config)).toBe("500ms");
       expect(SETTINGS_ITEMS["showServerUrls"].format(config)).toBe("on");
+      expect(SETTINGS_ITEMS["showServerModes"].format(config)).toBe("off");
     });
 
     it("should set config values correctly", () => {
@@ -305,6 +308,15 @@ describe("CommandManager", () => {
       expect(showResult).toEqual({
         valid: true,
         config: { showServerUrls: true },
+      });
+
+      const showModesResult = SETTINGS_ITEMS["showServerModes"].setConfig(
+        {},
+        "off",
+      );
+      expect(showModesResult).toEqual({
+        valid: true,
+        config: { showServerModes: false },
       });
     });
   });
@@ -852,6 +864,49 @@ describe("CommandManager", () => {
           models.map((model) => ({ baseUrl: model.serverUrl })),
         ),
         resolveShowServerUrls: vi.fn(async () => true),
+        resolveShowServerModes: vi.fn(async () => true),
+      });
+      const serverManager = new ServerManager(settingsStub, {
+        create: async (_resolver, options) => {
+          const mockServer = createMockServer({
+            options: { baseUrl: options.baseUrl },
+            models: models.filter((m) => m.serverUrl === options.baseUrl),
+          });
+          return { server: mockServer, status: ServerStatus.READY };
+        },
+      });
+      const showUrlEventManager = createMockEventManager(
+        serverManager,
+        settingsStub,
+      );
+      const commandManager = new CommandManager(
+        serverManager,
+        settingsStub,
+        showUrlEventManager,
+        new CompletionTracker(),
+      );
+
+      const ctx = createMockCtx((prompt, options) => {
+        if (prompt.includes("models")) return options[0];
+        return Action.INFO;
+      });
+
+      await commandManager.handleCommand("", ctx, mockPi);
+
+      const choices = vi.mocked(ctx.ui.select).mock.calls[0][1] as string[];
+      expect(choices).toHaveLength(1);
+      expect(choices[0]).toContain("[Server: http://127.0.0.1:9931 (router)]");
+    });
+
+    it("should omit the mode when showServerModes is false", async () => {
+      const models = [createMockModel("model-a")];
+      const mockPi = createMockPi();
+      const settingsStub = makeSettingsStub({
+        resolveServerConfigs: vi.fn(async () =>
+          models.map((model) => ({ baseUrl: model.serverUrl })),
+        ),
+        resolveShowServerUrls: vi.fn(async () => true),
+        resolveShowServerModes: vi.fn(async () => false),
       });
       const serverManager = new ServerManager(settingsStub, {
         create: async (_resolver, options) => {
@@ -883,6 +938,7 @@ describe("CommandManager", () => {
       const choices = vi.mocked(ctx.ui.select).mock.calls[0][1] as string[];
       expect(choices).toHaveLength(1);
       expect(choices[0]).toContain("[Server: http://127.0.0.1:9931]");
+      expect(choices[0]).not.toContain("(router)");
     });
   });
 });

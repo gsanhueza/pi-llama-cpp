@@ -11,6 +11,7 @@ import { PollingIntervalSettingsItem } from "./items/pollingInterval";
 import { PollingTimeoutSettingsItem } from "./items/pollingTimeout";
 import { ReactToModelSelectSettingsItem } from "./items/reactToModelSelect";
 import { ServerTimeoutSettingsItem } from "./items/serverTimeout";
+import { ShowServerModesSettingsItem } from "./items/showServerModes";
 import { ShowServerUrlsSettingsItem } from "./items/showServerUrls";
 import { SortBySettingsItem } from "./items/sortBy";
 import {
@@ -280,6 +281,13 @@ export class SettingsReader implements ServerSettingsResolver {
     return (
       (await this.getLlamaSettings()).showServerUrls ??
       ShowServerUrlsSettingsItem.defaultValue
+    );
+  }
+
+  async resolveShowServerModes(): Promise<boolean> {
+    return (
+      (await this.getLlamaSettings()).showServerModes ??
+      ShowServerModesSettingsItem.defaultValue
     );
   }
 

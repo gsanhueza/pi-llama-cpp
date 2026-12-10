@@ -5,6 +5,7 @@ import { PollingIntervalSettingsItem } from "../../../src/settings/items/polling
 import { PollingTimeoutSettingsItem } from "../../../src/settings/items/pollingTimeout";
 import { ReactToModelSelectSettingsItem } from "../../../src/settings/items/reactToModelSelect";
 import { ServerTimeoutSettingsItem } from "../../../src/settings/items/serverTimeout";
+import { ShowServerModesSettingsItem } from "../../../src/settings/items/showServerModes";
 import { ShowServerUrlsSettingsItem } from "../../../src/settings/items/showServerUrls";
 import { SortBySettingsItem } from "../../../src/settings/items/sortBy";
 
@@ -132,6 +133,38 @@ describe("ShowServerUrlsSettingsItem", () => {
     expect(item.setConfig({}, "off")).toEqual({
       valid: true,
       config: { showServerUrls: false },
+    });
+  });
+});
+
+// ─── ShowServerModes ────────────────────────────────────────────────────────
+
+describe("ShowServerModesSettingsItem", () => {
+  const item = new ShowServerModesSettingsItem();
+
+  it("formats true as 'on'", () => {
+    expect(item.format({ showServerModes: true })).toBe("on");
+  });
+
+  it("formats false as 'off'", () => {
+    expect(item.format({ showServerModes: false })).toBe("off");
+  });
+
+  it("formats missing value as default ('off')", () => {
+    expect(item.format({})).toBe("off");
+  });
+
+  it("sets config to true when value is 'on'", () => {
+    expect(item.setConfig({}, "on")).toEqual({
+      valid: true,
+      config: { showServerModes: true },
+    });
+  });
+
+  it("sets config to false when value is 'off'", () => {
+    expect(item.setConfig({}, "off")).toEqual({
+      valid: true,
+      config: { showServerModes: false },
     });
   });
 });

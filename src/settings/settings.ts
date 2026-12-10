@@ -155,6 +155,10 @@ export class SettingsService {
     return this.reader.resolveShowServerUrls();
   }
 
+  async resolveShowServerModes(): Promise<boolean> {
+    return this.reader.resolveShowServerModes();
+  }
+
   async resolveEnableSSE(): Promise<boolean> {
     return this.reader.resolveEnableSSE();
   }
