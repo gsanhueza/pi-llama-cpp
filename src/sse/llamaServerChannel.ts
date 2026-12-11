@@ -185,26 +185,32 @@ export class LlamaServerChannel {
    * @returns Promise that resolves with the final status string
    */
   async subscribeToStatus(modelId: string): Promise<StatusChangeData> {
-    return new Promise(async (resolve, reject) => {
-      const pollingTimeout = await this.resolver.resolvePollingTimeout();
+    // Read outside the executor: a throw here must reject the promise, not
+    // leave it pending forever (an async executor swallows rejections).
+    const pollingTimeout = await this.resolver.resolvePollingTimeout();
+    return new Promise<StatusChangeData>((resolve, reject) => {
       const timeout = setTimeout(
         () => reject(new Error(`SSE status timeout for model: ${modelId}`)),
         pollingTimeout,
       );
-
-      this.subscribeToSSE(modelId, (event: SSEEvent) => {
+      const cleanup = this.subscribeToSSE(modelId, (event: SSEEvent) => {
         if (event.event === SSEEventType.status_change && event.data) {
           const data = event.data as unknown as StatusChangeData;
           if (["loaded", "unloaded", "failed"].includes(data.status)) {
             clearTimeout(timeout);
+            cleanup();
             resolve(data);
           }
         }
       });
 
-      // Reject immediately if the connection fails before any event is received
+      // Reject immediately if the connection fails before any event is received.
+      // Known limit: setOnConnectFailed holds one global callback on the shared
+      // connection — with two concurrent subscribeToStatus calls only the last
+      // one gets the rejection. Upgrade to a per-model set if that ever matters.
       this.connection?.setOnConnectFailed(() => {
         clearTimeout(timeout);
+        cleanup();
         reject(new Error(`SSE connection failed for model: ${modelId}`));
       });
     });

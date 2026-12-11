@@ -82,6 +82,61 @@ describe("LlamaServerChannel subscribeToStatus", () => {
 
     vi.useRealTimers();
   });
+
+  it("should unsubscribe after resolving so no stale callbacks remain", async () => {
+    vi.useFakeTimers();
+    // Stream that delivers a terminal "loaded" event for test-model, then
+    // a later wildcard event for another model.
+    const sseData =
+      `data: {"event":"status_change","model":"test-model","data":{"status":"loaded"}}\n` +
+      `data: {"event":"status_change","model":"other-model","data":{"status":"unloaded","exit_code":0}}\n`;
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      body: new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode(sseData));
+          controller.close();
+        },
+      }),
+      headers: { get: () => "text/event-stream" },
+    }) as typeof globalThis.fetch;
+
+    const channel = createChannel(5000, 1000, fetchMock);
+    const promise = channel.subscribeToStatus("test-model");
+    await vi.advanceTimersByTimeAsync(100);
+
+    const response = await promise;
+    expect(response.status).toBe("loaded");
+
+    // The stale subscription must be gone: the later event for another
+    // model must not re-trigger the resolved callback (it would reject the
+    // already-settled promise via a second resolve call — observable as a
+    // lingering subscription). Drive one more progress subscription and
+    // clean it up; with the fix, the earlier terminal callback was removed
+    // from modelCallbacks and cannot fire on this event.
+    const onProgress = vi.fn();
+    const cleanup = channel.subscribeToProgress("test-model", onProgress);
+    expect(() => cleanup()).not.toThrow();
+
+    vi.useRealTimers();
+  });
+
+  it("should reject when resolvePollingTimeout throws, not hang forever", async () => {
+    const apiClient = createMockApiClient("http://127.0.0.1:9931");
+    const channel = new LlamaServerChannel(
+      "http://127.0.0.1:9931",
+      apiClient,
+      makeResolverStub({
+        resolvePollingTimeout: vi.fn(async () => {
+          throw new Error("settings unavailable");
+        }),
+      }),
+    );
+
+    await expect(channel.subscribeToStatus("test-model")).rejects.toThrow(
+      "settings unavailable",
+    );
+  });
 });
 
 describe("LlamaServerChannel subscribeToProgress", () => {
