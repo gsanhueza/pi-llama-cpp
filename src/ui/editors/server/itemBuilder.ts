@@ -4,7 +4,7 @@ import { SettingsList } from "@earendil-works/pi-tui";
 import type { DialogFactory } from "../../dialog/factory";
 import type { LlamaServer } from "../../../interfaces/settings";
 import type { BaseViewOptions } from "../../views/listOptions";
-import { FIELDS, FieldMessages, HINTS, TITLES } from "../../strings";
+import { FIELDS, FieldMessages, HINTS, TITLES, pluralize } from "../../strings";
 import { ItemBuilder } from "../itemBuilder";
 import { ServerFields, type ServerField } from "./fields";
 import { ServerDisplay } from "./utils";
@@ -142,5 +142,6 @@ export class ServerItemBuilder extends ItemBuilder<LlamaServer, ServerField> {
 
 /** Row summary for the models-filter row: entry count or `all models`. */
 function modelsSummary(server: LlamaServer): string {
-  return server.models ? `${server.models.length} entries` : "all models";
+  if (!server.models) return "all models";
+  return pluralize(server.models.length, "entry", "entries");
 }

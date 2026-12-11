@@ -12,6 +12,12 @@ import type { SortBy } from "./sortBy";
  */
 export interface ModelOverride {
   /**
+   * Override the model's display name, replacing the alias-based name
+   * reported by the server. When absent, falls back to the first alias
+   * (or the model ID).
+   */
+  name?: string;
+  /**
    * Per-model token pricing. All four cost fields are optional —
    * unspecified fields default to zero.
    */
@@ -96,9 +102,11 @@ export interface LlamaServer {
    *   "llama": { "cost": { "input": 0.01, "output": 0.02 } },
    *   "llama-3": { "reasoning": false },
    *   "llama-3-8b": {
+   *     "name": "Llama 3 8B",
    *     "cost": { "input": 0.2, "output": 0.6, "cacheRead": 0.01 },
    *     "capabilities": ["text", "image"]
    *   }
+   * }
    * }
    * ```
    *

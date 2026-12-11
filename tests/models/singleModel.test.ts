@@ -65,7 +65,7 @@ describe("Model", () => {
       // Override reasoning on the server
       (model as unknown as Record<string, Server>).server = {
         ...model.server,
-        findOverrideForModel: () => ({ reasoning: false }),
+        isReasoning: () => false,
       } as unknown as typeof model.server;
       expect(model.reasoning).toBe(false);
     });

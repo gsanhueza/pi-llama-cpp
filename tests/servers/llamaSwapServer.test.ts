@@ -330,6 +330,26 @@ describe("LlamaSwapServer", () => {
       );
       expect(server.getModelName(model)).toBe("test-model");
     });
+
+    it("should use the name override when set", () => {
+      const server = createServer({
+        overrides: { "test-model": { name: "Custom Name" } },
+      });
+      const model = new Model(
+        {
+          id: "test-model",
+          meta: {
+            llamaswap: { aliases: ["my-alias"], type: "proxy" },
+          } as any,
+          tags: [],
+          object: "model",
+          owned_by: "test",
+          created: Date.now(),
+        },
+        server,
+      );
+      expect(server.getModelName(model)).toBe("Custom Name");
+    });
   });
 
   describe("loadModel", () => {

@@ -1,4 +1,4 @@
-import { FIELDS } from "../../../../strings";
+import { FIELDS, pluralize } from "../../../../strings";
 import { OverrideField } from "../base";
 import type { InputValidator } from "../base";
 import { OverrideEntry } from "../../entry";
@@ -20,7 +20,7 @@ export class SamplingParamsGroupField extends OverrideField {
     const params = entry.override.samplingParams;
     if (!params) return "—";
     const keys = Object.keys(params);
-    return keys.length === 0 ? "—" : `${keys.length} params set`;
+    return keys.length === 0 ? "—" : `${pluralize(keys.length, "param")} set`;
   }
 
   /** Group field is inert — no apply or validate needed. */
@@ -37,6 +37,6 @@ export class SamplingParamsGroupField extends OverrideField {
   summaryPart(override: ModelOverride): string | null {
     const params = override.samplingParams;
     if (!params || Object.keys(params).length === 0) return null;
-    return `samplingParams: ${Object.keys(params).length} params`;
+    return `samplingParams: ${pluralize(Object.keys(params).length, "param")}`;
   }
 }

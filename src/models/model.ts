@@ -46,9 +46,9 @@ export class Model {
     return this.server.providerId;
   }
 
-  /** Whether the model is a reasoning model. */
+  /** Whether the model is a reasoning model (resolved by the server). */
   get reasoning(): boolean {
-    return this.server.findOverrideForModel(this.id)?.reasoning ?? true;
+    return this.server.isReasoning(this.id);
   }
 
   /** Current load status of the model. */

@@ -47,6 +47,11 @@ export const FIELDS = {
     description: "Custom display name",
     placeholder: "Local workstation",
   },
+  modelName: {
+    label: "Model name",
+    description: "Override display name (empty = detected)",
+    placeholder: "Llama 3 8B",
+  },
   models: {
     label: "Models filter",
     note: "(empty = all models)",
@@ -189,3 +194,20 @@ export const HINTS = {
   /** Row description for a server in the overrides editor */
   overrideServerRow: "Enter: edit this server's override entries",
 } as const;
+
+/**
+ * Counts a noun for a row summary: `pluralize(1, "entry", "entries")` →
+ * `"1 entry"`, `pluralize(3, "entry", "entries")` → `"3 entries"`.
+ *
+ * @param n — Count; when 1 the singular form is used.
+ * @param singular — Singular form of the noun.
+ * @param plural — Plural form; defaults to `singular + "s"` when omitted.
+ * @returns `${n} ${noun}` with the noun in the right form.
+ */
+export function pluralize(
+  n: number,
+  singular: string,
+  plural?: string,
+): string {
+  return `${n} ${n === 1 ? singular : (plural ?? `${singular}s`)}`;
+}

@@ -215,6 +215,24 @@ describe("Server getModelName", () => {
     );
     expect(server.getModelName(model)).toBe("x");
   });
+
+  it("should use the name override when set", () => {
+    const server = createRpcServer({
+      options: { overrides: { m: { name: "Custom Name" } } },
+    });
+    const model = new Model(
+      {
+        id: "m",
+        aliases: ["alias"],
+        tags: [],
+        object: "model",
+        owned_by: "test",
+        created: Date.now(),
+      },
+      server,
+    );
+    expect(server.getModelName(model)).toBe("Custom Name");
+  });
 });
 
 // ── Base class: getMaxTokens ──
@@ -237,6 +255,22 @@ describe("Server getMaxTokens", () => {
   it("should return contextSize when no override", () => {
     const server = createRpcServer();
     expect(server.getMaxTokens("m", 4096)).toBe(4096);
+  });
+});
+
+// ── Base class: isReasoning ──
+
+describe("Server isReasoning", () => {
+  it("should use override reasoning when set", () => {
+    const server = createRpcServer({
+      options: { overrides: { m: { reasoning: false } } },
+    });
+    expect(server.isReasoning("m")).toBe(false);
+  });
+
+  it("should default to true when no override", () => {
+    const server = createRpcServer();
+    expect(server.isReasoning("m")).toBe(true);
   });
 });
 

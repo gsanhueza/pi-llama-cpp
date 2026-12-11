@@ -176,14 +176,15 @@ export class LlamaSwapServer extends Server {
   }
 
   /**
-   * Resolves the display name for llama-swap models, checking nested
-   * llamaswap aliases first, then standard aliases, falling back to model ID.
+   * Resolves the display name for llama-swap models — the override when
+   * present, else nested llamaswap aliases, standard aliases, model ID.
    *
    * @param model — The model instance.
    * @returns The model display name.
    */
   override getModelName(model: Model): string {
     return (
+      this.findOverrideForModel(model.id)?.name ??
       model.data.meta?.llamaswap?.aliases?.[0] ??
       model.data.aliases?.[0] ??
       model.id

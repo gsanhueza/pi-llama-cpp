@@ -6,6 +6,7 @@ import { CapabilitiesField } from "./capabilities";
 import { CostField } from "./cost";
 import { PatternField } from "./pattern";
 import { ReasoningField } from "./reasoning";
+import { NameField } from "./name";
 import { IntField } from "../../fields/intField";
 import { SamplingParamsGroupField } from "./samplingParams/group";
 
@@ -35,6 +36,7 @@ const COST_FIELDS: [
 export class OverrideFields {
   static readonly all: OverrideField[] = [
     new PatternField(),
+    new NameField(),
     ...COST_FIELDS.map(
       ([key, field, term]) => new CostField(`cost.${key}`, key, field, term),
     ),

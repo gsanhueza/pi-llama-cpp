@@ -500,7 +500,7 @@ This sends a `reasoning_end` control request to the server, which immediately sw
 
 A locally-run `llama.cpp` server is free, but you can simulate costs for budgeting, experimentation, or comparison purposes — and fine-tune what the extension reports about each model.
 
-This extension supports **per-model, per-server configuration** via the `overrides` key inside each server entry of `llamaSettings.servers`. Each entry can override the model's `cost`, `capabilities`, `reasoning`, `contextSize`, `maxTokens`, and `compat`, regardless of what the server reports.
+This extension supports **per-model, per-server configuration** via the `overrides` key inside each server entry of `llamaSettings.servers`. Each entry can override the model's `name`, `cost`, `capabilities`, `reasoning`, `contextSize`, `maxTokens`, and `compat`, regardless of what the server reports.
 
 Add overrides to your server configuration:
 
@@ -586,6 +586,7 @@ In the override editor, entering `0` (or leaving a field empty) removes the fiel
 
 | Field                           | Type             | Description                                                                                      |
 | ------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------ |
+| `name`                          | string           | Override the model's display name. Falls back to the first alias (or the model ID) when absent.  |
 | `capabilities`                  | array of strings | Pi capabilities for the model (`"text"`, `"image"`). Fully replaces the detected capabilities.   |
 | `reasoning`                     | boolean          | Whether the model is a reasoning model. Defaults to `true` when absent.                          |
 | `contextSize`                   | number           | Override the model's context size in tokens. Falls back to autodetection when absent or `0`.     |

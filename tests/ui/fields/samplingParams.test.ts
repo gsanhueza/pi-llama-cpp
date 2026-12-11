@@ -160,7 +160,7 @@ describe("SamplingParamsGroupField", () => {
   describe("summaryPart", () => {
     it("returns the param count when params are set", () => {
       expect(field.summaryPart({ samplingParams: { temperature: 0.7 } })).toBe(
-        "samplingParams: 1 params",
+        "samplingParams: 1 param",
       );
     });
 

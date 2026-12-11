@@ -297,13 +297,29 @@ export abstract class Server {
   }
 
   /**
-   * Resolves the display name for a model, using the first alias or the model ID.
+   * Resolves whether a model is a reasoning model — the override when
+   * present, `true` otherwise.
+   *
+   * @param modelId — The model ID to check.
+   * @returns True if the model is a reasoning model.
+   */
+  isReasoning(modelId: string): boolean {
+    return this.findOverrideForModel(modelId)?.reasoning ?? true;
+  }
+
+  /**
+   * Resolves the display name for a model — the override when present,
+   * else the first alias or the model ID.
    *
    * @param model — The model instance.
    * @returns The model display name.
    */
   getModelName(model: Model): string {
-    return model.data.aliases?.[0] ?? model.id;
+    return (
+      this.findOverrideForModel(model.id)?.name ??
+      model.data.aliases?.[0] ??
+      model.id
+    );
   }
 
   /**

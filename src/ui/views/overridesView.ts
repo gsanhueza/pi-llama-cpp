@@ -4,7 +4,7 @@ import type { SettingItem } from "@earendil-works/pi-tui";
 import { SettingsList, truncateToWidth } from "@earendil-works/pi-tui";
 import type { LlamaServer } from "../../interfaces/settings";
 import type { SettingsService } from "../../settings/settings";
-import { HINTS } from "../strings";
+import { HINTS, pluralize } from "../strings";
 import type { OverridesViewOptions } from "./listOptions";
 import { OverrideEntryView } from "../editors/override/entryView";
 import { View } from "./view";
@@ -90,7 +90,11 @@ export class OverridesView extends View {
 
   /** Row summary for a server in the list: its override entry count. */
   private static entriesLabel(server: LlamaServer | undefined): string {
-    return `${Object.keys(server?.overrides ?? {}).length} entries`;
+    return pluralize(
+      Object.keys(server?.overrides ?? {}).length,
+      "entry",
+      "entries",
+    );
   }
 
   /**

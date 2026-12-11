@@ -652,7 +652,7 @@ describe("CommandManager", () => {
         done,
       );
 
-      expect(editor.render(80).join("\n")).toContain("1 entries");
+      expect(editor.render(80).join("\n")).toContain("1 entry");
     });
   });
 
