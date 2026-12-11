@@ -26,8 +26,8 @@ export class ServerManager {
     private readonly settings: SettingsService,
     private readonly serverFactory: ServerFactory,
   ) {}
-  private readonly errors: string[] = [];
-  private readonly warnings: string[] = [];
+  private errors: string[] = [];
+  private warnings: string[] = [];
   private readonly serverList: Server[] = [];
 
   /**
@@ -61,19 +61,28 @@ export class ServerManager {
    * @param timeout (Optional) Timeout before assuming server has failed
    */
   async update(pi: ExtensionAPI, timeout?: number) {
-    this.errors.length = 0;
-    this.warnings.length = 0;
+    // Local collectors, swapped in at the end — overlapping scans must not
+    // reset the shared arrays mid-scan.
+    const errors: string[] = [];
+    const warnings: string[] = [];
 
     // Snapshot the old list before replacing it — the unregister loop
     // below iterates `this.servers` (a getter over serverList), so we
     // need the pre-replacement values.
     const oldServers = [...this.servers];
 
-    // Surface warnings from strict URL parsing (dropped invalid entries)
-    this.warnings.push(...this.settings.takeWarnings());
-
     // Discover, initialize, and filter out failures
-    const { fresh } = await this.initializeServers(pi, timeout);
+    const { fresh } = await this.initializeServers(
+      pi,
+      timeout,
+      errors,
+      warnings,
+    );
+
+    // Surface warnings from strict URL parsing (dropped invalid entries).
+    // Drained after the scan: the warnings are pushed during the scan, so
+    // draining before it would surface the previous scan's warnings only.
+    warnings.push(...this.settings.takeWarnings());
 
     // Register only initialized servers — one bad provider must not abort
     // the whole scan (later servers would silently never register)
@@ -83,9 +92,12 @@ export class ServerManager {
         await this.registerProvider(server, pi);
         registered.push(server);
       } catch {
-        this.errors.push(providerUnreachable(server.baseUrl));
+        errors.push(providerUnreachable(server.baseUrl));
       }
     }
+
+    this.errors = errors;
+    this.warnings = warnings;
 
     // Swap the final list so the live `servers` view stays valid
     this.serverList.length = 0;
@@ -185,12 +197,14 @@ export class ServerManager {
   private async initializeServers(
     pi: ExtensionAPI,
     timeout?: number,
+    errors: string[] = [],
+    warnings: string[] = [],
   ): Promise<{ fresh: Server[]; seenIds: Set<string> }> {
     const fresh: Server[] = [];
     const seenIds = new Set<string>(); // dedupe repeated providerIds
 
     // Create all servers in parallel
-    const serverOptions = await this.findServerOptions();
+    const serverOptions = await this.findServerOptions(warnings);
     const results = await Promise.all(
       serverOptions.map(async (opt) => ({
         options: opt,
@@ -205,9 +219,9 @@ export class ServerManager {
         const { baseUrl } = options;
 
         if (status === ServerStatus.TIMEOUT) {
-          this.warnings.push(timeoutMessage(baseUrl, timeout!));
+          warnings.push(timeoutMessage(baseUrl, timeout!));
         } else if (status === ServerStatus.UNREACHABLE) {
-          this.errors.push(providerUnreachable(baseUrl));
+          errors.push(providerUnreachable(baseUrl));
         } else if (status === ServerStatus.UNAUTHORIZED) {
           // Register a provider with no models, so that it appears in `/login`.
           const providerId = ServerIds.resolve(baseUrl, options.customId);
@@ -216,7 +230,7 @@ export class ServerManager {
           // We don't add to errors here because the server is healthy.
           // We're just unauthorized to use it.
           seenIds.add(providerId);
-          this.warnings.push(authRequiredMessage(baseUrl, providerId));
+          warnings.push(authRequiredMessage(baseUrl, providerId));
         }
         continue;
       }
@@ -235,10 +249,10 @@ export class ServerManager {
     for (let i = 0; i < initResults.length; i++) {
       if (initResults[i].status === "fulfilled") {
         const server = candidates[i];
-        this.warnings.push(...server.takeWarnings());
+        warnings.push(...server.takeWarnings());
         fresh.push(server);
       } else {
-        this.errors.push(providerUnreachable(candidates[i].baseUrl));
+        errors.push(providerUnreachable(candidates[i].baseUrl));
       }
     }
 
@@ -275,13 +289,15 @@ export class ServerManager {
    *
    * @returns List of valid configurations
    */
-  private async findServerOptions(): Promise<ServerOptions[]> {
+  private async findServerOptions(
+    warnings: string[],
+  ): Promise<ServerOptions[]> {
     const seenUrls = new Set<string>(); // dedupe repeated URLs
     const response = [];
 
     for (const config of await this.settings.resolveServerConfigs()) {
       if (seenUrls.has(config.baseUrl)) {
-        this.warnings.push(duplicateUrlWarning(config.baseUrl));
+        warnings.push(duplicateUrlWarning(config.baseUrl));
         continue;
       }
 

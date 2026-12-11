@@ -542,6 +542,28 @@ describe("ServerManager", () => {
     });
   });
 
+  describe("invalid-URL warnings", () => {
+    it("surfaces settings warnings on the first scan", async () => {
+      const manager = new ServerManager(settingsStub, {
+        create: async () => ({
+          server: null,
+          status: ServerStatus.UNREACHABLE,
+        }),
+      });
+      vi.mocked(settingsStub.resolveServerConfigs).mockResolvedValue([]);
+      // Warnings pushed by URL parsing during resolveServerConfigs
+      vi.mocked(settingsStub.takeWarnings).mockReturnValueOnce([
+        "Ignoring invalid server URL 'nope' (needs http(s)://)",
+      ]);
+
+      await manager.update(mockPi);
+
+      expect(manager.getWarnings()).toEqual([
+        "Ignoring invalid server URL 'nope' (needs http(s)://)",
+      ]);
+    });
+  });
+
   describe("UNAUTHORIZED status", () => {
     it("should register an empty-provider and add a warning", async () => {
       const manager = new ServerManager(settingsStub, {
