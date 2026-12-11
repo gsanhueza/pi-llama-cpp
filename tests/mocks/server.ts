@@ -71,13 +71,12 @@ export const createMockServer = (
   const effectiveFetch = fetchFn ?? guardFetch();
   const apiClient = new ApiClient({
     baseUrl: options?.baseUrl ?? defaultBaseUrl(),
+    // Mirrors ServerFactory's rule — see ServerIds.resolveKey.
     getApiKey: () =>
-      effectiveResolver.resolveApiKey(
-        options?.customId ??
-          ServerIds.resolve(
-            options?.baseUrl ?? defaultBaseUrl(),
-            options?.customId,
-          ),
+      ServerIds.resolveKey(
+        (id) => effectiveResolver.resolveApiKey(id),
+        options?.baseUrl ?? defaultBaseUrl(),
+        options?.customId,
       ),
     getPollingInterval: () => effectiveResolver.resolvePollingInterval(),
     getHeaders: () =>

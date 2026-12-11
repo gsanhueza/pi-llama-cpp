@@ -33,4 +33,35 @@ describe("ServerIds", () => {
       expect(ServerIds.resolve("http://localhost:8080", "")).toBe("");
     });
   });
+
+  describe("resolveKey", () => {
+    const url = "http://localhost:8080";
+    const urlId = "llama-server=http://localhost:8080";
+
+    it("returns the custom-ID credential when set", () => {
+      const key = ServerIds.resolveKey(
+        (id) => (id === "custom" ? "sk-real" : "sk-placeholder"),
+        url,
+        "custom",
+      );
+      expect(key).toBe("sk-real");
+    });
+
+    it("falls back to the URL-derived credential when custom entry is the placeholder", () => {
+      const key = ServerIds.resolveKey(
+        (id) => (id === urlId ? "sk-legacy" : "sk-placeholder"),
+        url,
+        "custom",
+      );
+      expect(key).toBe("sk-legacy");
+    });
+
+    it("resolves via the URL-derived ID when no customId is set", () => {
+      const key = ServerIds.resolveKey(
+        (id) => (id === urlId ? "sk-legacy" : "sk-placeholder"),
+        url,
+      );
+      expect(key).toBe("sk-legacy");
+    });
+  });
 });

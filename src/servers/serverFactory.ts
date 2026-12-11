@@ -61,9 +61,14 @@ export class ServerFactory {
   ): Promise<ServerCreationResult> {
     const apiClient = new ApiClient({
       baseUrl: options.baseUrl,
+      // Same rule as Server.apiKey — see ServerIds.resolveKey. Without the
+      // fallback, an ID change with the credential stored under the old
+      // URL-based ID leaves every HTTP call sending the placeholder.
       getApiKey: () =>
-        resolver.resolveApiKey(
-          ServerIds.resolve(options.baseUrl, options.customId),
+        ServerIds.resolveKey(
+          (id) => resolver.resolveApiKey(id),
+          options.baseUrl,
+          options.customId,
         ),
       getPollingInterval: () => resolver.resolvePollingInterval(),
       fetchFn,

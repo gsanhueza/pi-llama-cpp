@@ -105,6 +105,36 @@ describe("ServerManager", () => {
     );
   });
 
+  it("registration and HTTP client resolve the same key after a custom-ID change", async () => {
+    const mockModel = createMockModel("test-model", {
+      toProviderConfig: vi.fn().mockResolvedValue({ id: "test-model" }),
+    });
+    // Credential migrated: stored under the old URL-based ID only.
+    const urlId = "llama-server=http://127.0.0.1:9931";
+    vi.mocked(settingsStub.resolveApiKey).mockImplementation((id) =>
+      id === urlId ? "sk-legacy" : "sk-placeholder",
+    );
+    const manager = new ServerManager(
+      settingsStub,
+      createSeededServerFactory({ "http://127.0.0.1:9931": [mockModel] }),
+    );
+    vi.mocked(settingsStub.resolveServerConfigs).mockResolvedValue([
+      configOf("http://127.0.0.1:9931", { customId: "renamed-id" }),
+    ]);
+    await manager.update(mockPi);
+
+    const server = manager.servers[0];
+    expect(server.apiKey).toBe("sk-legacy");
+    expect(mockPi.registerProvider).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ apiKey: "sk-legacy" }),
+    );
+    // The HTTP client the factory built must see the same key.
+    const client = (server as unknown as { apiClient: { getApiKey(): string } })
+      .apiClient;
+    expect(client.getApiKey()).toBe("sk-legacy");
+  });
+
   it("should return all models from all servers", async () => {
     const manager = new ServerManager(
       settingsStub,

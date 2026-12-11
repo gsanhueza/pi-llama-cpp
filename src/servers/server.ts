@@ -1,10 +1,5 @@
 import { ApiClient, ApiError, RequestPolicy } from "../api/client";
-import {
-  API_KEY_PLACEHOLDER,
-  ENDPOINT_PREFIX,
-  PROVIDER_NAME,
-  THINKING_LEVELS,
-} from "../constants";
+import { ENDPOINT_PREFIX, PROVIDER_NAME, THINKING_LEVELS } from "../constants";
 import { Mode } from "../enums/mode";
 import { ServerStatus } from "../enums/serverStatus";
 import { Status } from "../enums/status";
@@ -76,16 +71,15 @@ export abstract class Server {
 
   /**
    * Retrieves the API key from the injected settings resolver.
-   * Tries custom ID first, then falls back to URL-based ID.
+   * Uses the shared ServerIds rule: custom ID first, falling back to the
+   * URL-based ID while the custom entry is still the placeholder.
    */
   get apiKey(): string {
-    // Try custom ID first
-    if (this.options.customId) {
-      const key = this.resolver.resolveApiKey(this.options.customId);
-      if (key !== API_KEY_PLACEHOLDER) return key;
-    }
-    // Fall back to URL-based ID
-    return this.resolver.resolveApiKey(ServerIds.fromUrl(this.baseUrl));
+    return ServerIds.resolveKey(
+      (id) => this.resolver.resolveApiKey(id),
+      this.baseUrl,
+      this.options.customId,
+    );
   }
 
   /**
