@@ -147,10 +147,28 @@ export class ModelsMenu {
     const labels = await Promise.all(
       models.map(async (model) => ({
         label: (await model.getLabel()).trim(),
+        name: model.name,
+        id: model.id,
         serverUrl: model.serverUrl,
         mode: model.server.mode,
       })),
     );
+
+    // Twin models (same name, same server) render rows that differ only by
+    // the status icon — which says nothing about identity, so the user
+    // cannot tell which file is loaded. Append the model ID to all of a
+    // twin group's rows, regardless of status. Same-name models on
+    // different servers stay unsuffixed: the server suffix tells them
+    // apart. (PLAN.md item 9: no warning notification, the suffix suffices.)
+    const twinKeys = new Set<string>();
+    const seenKeys = new Set<string>();
+    for (const { name, serverUrl } of labels) {
+      const key = `${serverUrl}\u0000${name}`;
+      if (seenKeys.has(key)) twinKeys.add(key);
+      seenKeys.add(key);
+    }
+    const twinSuffix = ({ name, id, serverUrl }: (typeof labels)[number]) =>
+      twinKeys.has(`${serverUrl}\u0000${name}`) ? ` (${id})` : "";
 
     // Count grapheme clusters (not UTF-16 code units) so emoji padding aligns visually
     const graphemeLength = (str: string) =>
@@ -160,14 +178,20 @@ export class ModelsMenu {
     const maxLength = Math.max(
       ...labels.map(({ label }) => graphemeLength(label)),
     );
-    const choices = labels.map(({ label, serverUrl, mode }) => {
+    const choices = labels.map(({ label, serverUrl, mode, name, id }) => {
       const extraPadding = 2;
       const padLen = maxLength - graphemeLength(label) + extraPadding;
       const modeSuffix = showServerModes ? ` (${mode})` : "";
       const serverSuffix = showServerUrls
         ? ` [Server: ${serverUrl}${modeSuffix}]`
         : "";
-      return `${label}${" ".repeat(padLen)}${serverSuffix}`;
+      return `${label}${" ".repeat(padLen)}${serverSuffix}${twinSuffix({
+        label,
+        name,
+        id,
+        serverUrl,
+        mode,
+      })}`;
     });
 
     const choice = await ctx.ui.select("Available models:", choices);

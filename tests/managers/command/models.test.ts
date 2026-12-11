@@ -295,6 +295,63 @@ describe("ModelsMenu.show - Cancel action", () => {
   });
 });
 
+describe("ModelsMenu.selectModel - twin model rows", () => {
+  /** Two models with the same name and id-derived distinct ids. */
+  const twin = (id: string, status: Status, serverUrl: string) =>
+    ({
+      name: "twin-model",
+      id,
+      serverUrl,
+      server: { mode: Mode.ROUTER },
+      getStatus: vi.fn().mockResolvedValue(status),
+      getLabel: vi.fn().mockImplementation(async () => {
+        const icons: Partial<Record<Status, string>> = {
+          [Status.LOADED]: "🟢",
+          [Status.UNLOADED]: "⚪",
+        };
+        return `${icons[status]} twin-model`;
+      }),
+    }) as unknown as Model;
+
+  const selectTwin = async (models: Model[], pick: number) => {
+    let captured: string[] = [];
+    const mockCtx = {
+      ui: {
+        notify: vi.fn(),
+        select: vi.fn((_title: string, options: string[]) => {
+          captured = options;
+          return options[pick];
+        }),
+      },
+    } as never;
+    vi.spyOn(mockServerManager, "getAllModels").mockResolvedValue(models);
+    vi.spyOn(menu as any, "selectAction").mockResolvedValue(Action.CANCEL);
+
+    await menu.show(mockCtx, createMockPi());
+    return captured;
+  };
+
+  it("suffixes both twins with their ids and selects the right one", async () => {
+    const loaded = twin("twin-id-q4", Status.LOADED, "http://s:1");
+    const unloaded = twin("twin-id-q8", Status.UNLOADED, "http://s:1");
+
+    const choices = await selectTwin([loaded, unloaded], 1);
+
+    // Both twins carry their id (row-final suffix) regardless of status.
+    expect(choices[0]).toMatch(/🟢 twin-model.*\(twin-id-q4\)$/);
+    expect(choices[1]).toMatch(/⚪ twin-model.*\(twin-id-q8\)$/);
+  });
+
+  it("does not suffix same-name models on different servers", async () => {
+    const a = twin("twin-id-a", Status.LOADED, "http://s:1");
+    const b = twin("twin-id-b", Status.LOADED, "http://s:2");
+
+    const choices = await selectTwin([a, b], 0);
+
+    expect(choices.every((c) => !c.includes("twin-id"))).toBe(true);
+  });
+});
+
 describe("ModelsMenu.getActionsForModel", () => {
   const makeModel = (mode: Mode, status: Status) =>
     ({
