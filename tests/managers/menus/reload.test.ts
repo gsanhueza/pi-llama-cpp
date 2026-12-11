@@ -71,6 +71,28 @@ describe("ReloadMenu", () => {
     expect(updateSpy).toHaveBeenCalled();
   });
 
+  it("clears the inflight tracker when a batch reload's unload fails", async () => {
+    const failing = createMockModel("model-fail", {
+      getStatus: vi.fn().mockResolvedValue(Status.LOADED),
+      unload: vi.fn().mockRejectedValue(new Error("unload failed")),
+    });
+    const { manager, eventManager } = createManager([failing]);
+
+    vi.spyOn(manager, "update").mockResolvedValue(undefined);
+    vi.spyOn(manager, "getAllModels").mockResolvedValue([failing as any]);
+    const menu = new ReloadMenu(manager, eventManager);
+    await menu.show(ctx, pi);
+
+    // Flush the fire-and-forget batch
+    await vi.waitFor(() => {
+      expect(ctx.ui.notify).toHaveBeenCalledWith(
+        expect.stringContaining("unload failed"),
+        "error",
+      );
+    });
+    expect(eventManager.inflightTracker.inflightModels.size).toBe(0);
+  });
+
   it.each([Mode.SINGLE, Mode.LEGACY])(
     "skips loaded models on %s servers",
     async (mode) => {

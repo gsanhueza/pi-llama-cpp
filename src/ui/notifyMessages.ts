@@ -165,6 +165,14 @@ export const unloadedAllModels = (): string =>
   logInfo(`Unloaded all ${PROVIDER_NAME} models`);
 
 /**
+ * Generates a warning message when some models failed to unload.
+ *
+ * @param failed The number of models whose unload was rejected.
+ */
+export const unloadedAllModelsExcept = (failed: number): string =>
+  warnUser(`All models unloaded except ${failed} (see errors)`);
+
+/**
  * Generates an info message when all provider models start reloading.
  */
 export const reloadingAllModels = (): string =>

@@ -63,12 +63,13 @@ export class ReloadMenu extends BaseMenu {
     // blocks until every model finishes (even before the first load starts).
     reloadable.forEach((m) => this.eventManager.inflightTracker.add(m));
 
-    // Fire-and-forget: reload all (unload + load via EventManager)
-    Promise.allSettled(
-      reloadable.map((m) => this.eventManager.reloadModel(m, ctx, pi)),
-    ).then(() => {
-      ctx.ui.notify(reloadedAllModels(), "info");
-      this.serverManager.update(pi);
+    // Fire-and-forget; the .then continuation can land on a stale ctx.
+    this.eventManager.reloadMultiple(reloadable, ctx, pi).then(() => {
+      try {
+        ctx.ui.notify(reloadedAllModels(), "info");
+      } catch {
+        /* stale ctx */
+      }
     });
   }
 }

@@ -999,6 +999,43 @@ describe("loadWithFeedback session shutdown mid-load", () => {
   });
 });
 
+describe("EventManager.reloadModel stale ctx", () => {
+  it("should not crash when ctx goes stale after the unload starts", async () => {
+    const server = createTestServer(defaultBaseUrl(), [
+      createMockModel("model-a", {
+        unload: vi.fn().mockResolvedValue(undefined),
+      }),
+    ]);
+    let stale = false;
+    const ctx = {
+      get ui() {
+        if (stale) throw new Error("This extension ctx is stale");
+        return { notify: vi.fn() };
+      },
+    } as unknown as ExtensionContext;
+    const serverManager = {
+      servers: [server],
+      getServer: (model: Model) =>
+        server.models.some((m) => m.id === model.id) ? server : undefined,
+      update: vi.fn(async () => {}),
+    } as Partial<ServerManager> as ServerManager;
+    const eventManager = new EventManager(
+      serverManager,
+      settingsStub,
+      inflightTracker,
+      completionTracker,
+    );
+
+    const run = eventManager.reloadModel(server.models[0], ctx, mockPi);
+    stale = true;
+
+    // The stale post-unload notify is swallowed; the load then runs on a
+    // stale ctx too — with SSE disabled its notifies throw and are caught.
+    vi.mocked(settingsStub.resolveEnableSSE).mockResolvedValue(false);
+    await expect(run).resolves.toBeUndefined();
+  });
+});
+
 describe("EventManager.unloadModel", () => {
   it("should notify on unload success and re-scan providers", async () => {
     const server = createTestServer(defaultBaseUrl(), [
@@ -1028,5 +1065,113 @@ describe("EventManager.unloadModel", () => {
 
     expect(ctx.ui.notify).toHaveBeenCalledWith("Unloading model-a...", "info");
     expect(ctx.ui.notify).toHaveBeenCalledWith("unload failed", "error");
+  });
+
+  it("should not crash when ctx goes stale after the unload starts", async () => {
+    // Simulates a session switch mid-unload: pi invalidates the old ctx and
+    // every later ctx.* getter throws (runner.assertActive).
+    const server = createTestServer(defaultBaseUrl(), [
+      createMockModel("model-a", {
+        unload: vi.fn().mockResolvedValue(undefined),
+      }),
+    ]);
+    let stale = false;
+    const ctx = {
+      get ui() {
+        if (stale) throw new Error("This extension ctx is stale");
+        return { notify: vi.fn() };
+      },
+    } as unknown as ExtensionContext;
+    const serverManager = {
+      servers: [server],
+      getServer: (model: Model) =>
+        server.models.some((m) => m.id === model.id) ? server : undefined,
+      update: vi.fn(async () => {
+        // Provider re-registration throws on the stale runner too.
+        if (stale) throw new Error("This extension ctx is stale");
+      }),
+    } as Partial<ServerManager> as ServerManager;
+    const eventManager = new EventManager(
+      serverManager,
+      settingsStub,
+      inflightTracker,
+      completionTracker,
+    );
+
+    // First notify happens before the unload starts (ctx still live);
+    // the switch lands while unload is in flight.
+    const run = eventManager.unloadModel(server.models[0], ctx, mockPi);
+    stale = true;
+
+    // Must not reject with the stale error.
+    await expect(run).resolves.toBeUndefined();
+  });
+});
+
+describe("EventManager.reloadMultiple", () => {
+  const createBatchCtx = () =>
+    ({
+      ui: { notify: vi.fn(), setStatus: vi.fn() },
+      modelRegistry: { find: vi.fn().mockReturnValue(undefined) },
+    }) as unknown as ExtensionContext;
+
+  const createLoadableModel = (id: string, loadDelay = 0) =>
+    createMockModel(id, {
+      getStatus: vi.fn().mockResolvedValue(Status.UNLOADED),
+      load: vi.fn(async () => {
+        if (loadDelay) await new Promise((r) => setTimeout(r, loadDelay));
+      }),
+    });
+
+  it("should re-scan providers exactly once, after all loads settle", async () => {
+    const fast = createLoadableModel("model-fast");
+    const slow = createLoadableModel("model-slow", 50);
+    const server = createTestServer(defaultBaseUrl(), [fast, slow]);
+    const eventManager = createEventManager(server);
+    const updateSpy = vi
+      .spyOn(eventManager["serverManager"], "update")
+      .mockResolvedValue(undefined);
+
+    const ctx = createBatchCtx();
+    await eventManager.reloadMultiple([fast, slow], ctx, mockPi);
+
+    // Exactly one scan — the per-load scans are skipped in batch mode —
+    // and the tracker is drained (every load settled).
+    expect(updateSpy).toHaveBeenCalledTimes(1);
+    expect(eventManager.inflightTracker.inflightModels.size).toBe(0);
+  });
+
+  it("should still re-scan once when a load rejects", async () => {
+    const failing = createLoadableModel("model-fail");
+    vi.spyOn(failing, "load").mockRejectedValue(new Error("load failed"));
+    const ok = createLoadableModel("model-ok");
+    const server = createTestServer(defaultBaseUrl(), [failing, ok]);
+    const eventManager = createEventManager(server);
+    const updateSpy = vi
+      .spyOn(eventManager["serverManager"], "update")
+      .mockResolvedValue(undefined);
+
+    await eventManager.reloadMultiple([failing, ok], createBatchCtx(), mockPi);
+
+    expect(updateSpy).toHaveBeenCalledTimes(1);
+    expect(eventManager.inflightTracker.inflightModels.size).toBe(0);
+  });
+});
+
+describe("EventManager.loadWithFeedback default path", () => {
+  it("should still re-scan providers per load when not in batch mode", async () => {
+    const model = createMockModel("model-a", {
+      getStatus: vi.fn().mockResolvedValue(Status.UNLOADED),
+      load: vi.fn().mockResolvedValue(undefined),
+    });
+    const server = createTestServer(defaultBaseUrl(), [model]);
+    const eventManager = createEventManager(server);
+    const updateSpy = vi
+      .spyOn(eventManager["serverManager"], "update")
+      .mockResolvedValue(undefined);
+
+    await eventManager.loadWithFeedback(model, createMockCtx(), mockPi);
+
+    expect(updateSpy).toHaveBeenCalledTimes(1);
   });
 });

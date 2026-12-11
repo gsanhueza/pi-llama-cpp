@@ -103,12 +103,27 @@ export class EventManager {
 
     try {
       await model.unload();
-      ctx.ui.notify(unloadedModel(model.name), "info");
+      try {
+        // Post-await notifies can land after a session switch made ctx
+        // stale; a stale-ctx touch crashes the process, so swallow it.
+        ctx.ui.notify(unloadedModel(model.name), "info");
+      } catch {
+        /* stale ctx */
+      }
     } catch (err) {
-      ctx.ui.notify(errorMessage(err), "error");
+      try {
+        ctx.ui.notify(errorMessage(err), "error");
+      } catch {
+        /* stale ctx */
+      }
     } finally {
-      // Re-scan providers so the model registry reflects the new state
-      await this.serverManager.update(pi);
+      // Re-scan providers so the model registry reflects the new state.
+      // registerProvider throws on the stale runner too.
+      try {
+        await this.serverManager.update(pi);
+      } catch {
+        /* stale ctx */
+      }
     }
   }
 
@@ -240,23 +255,66 @@ export class EventManager {
    * @param model The model to reload
    * @param ctx Pi context
    * @param pi Pi extension API (for model switching and provider re-scan)
+   * @param batch When true, skips the per-load provider re-scan (the
+   *   batch caller scans once after all loads settle). Defaults to false.
    */
   async reloadModel(
     model: Model,
     ctx: ExtensionContext,
     pi: ExtensionAPI,
+    batch = false,
   ): Promise<void> {
     ctx.ui.notify(unloadingModel(model.name), "info");
 
     try {
       await model.unload();
-      ctx.ui.notify(unloadedModel(model.name), "info");
+      try {
+        // Post-await notifies can land after a session switch made ctx
+        // stale; a stale-ctx touch crashes the process, so swallow it.
+        ctx.ui.notify(unloadedModel(model.name), "info");
+      } catch {
+        // ctx went stale mid-reload: skip the load — its feedback
+        // (heartbeat, notifies) would all fire on the stale ctx. The new
+        // session's autoload rejoins the model (load() is idempotent).
+        // Batch reload pre-registers the model in the inflight tracker; the
+        // load path that would remove it is never reached here.
+        this.inflightTracker.remove(model);
+        return;
+      }
     } catch (err) {
-      ctx.ui.notify(errorMessage(err), "error");
+      try {
+        ctx.ui.notify(errorMessage(err), "error");
+      } catch {
+        /* stale ctx */
+      }
+      // Batch reload pre-registers the model in the inflight tracker; the
+      // load path that would remove it is never reached on unload failure.
+      this.inflightTracker.remove(model);
       return;
     }
 
-    await this.loadWithFeedback(model, ctx, pi);
+    await this.loadWithFeedback(model, ctx, pi, batch);
+  }
+
+  /**
+   * Reloads several models concurrently, then runs exactly one provider
+   * re-scan (not awaited: a hanging scan must not delay the caller's
+   * completion notification).
+   *
+   * @param models The models to reload
+   * @param ctx Pi context
+   * @param pi Pi extension API (for the batch provider re-scan)
+   */
+  async reloadMultiple(
+    models: Model[],
+    ctx: ExtensionContext,
+    pi: ExtensionAPI,
+  ): Promise<void> {
+    await Promise.allSettled(
+      models.map((m) => this.reloadModel(m, ctx, pi, true)),
+    );
+    // registerProvider throws on a stale runner too — swallow it.
+    this.serverManager.update(pi).catch(() => {});
   }
 
   /**
@@ -270,11 +328,14 @@ export class EventManager {
    * @param model The model to load
    * @param ctx Pi context
    * @param pi Pi extension API (for model switching and provider re-scan)
+   * @param batch When true, skips the per-load provider re-scan (the
+   *   batch caller scans once after all loads settle). Defaults to false.
    */
   async loadWithFeedback(
     model: Model,
     ctx: ExtensionContext,
     pi: ExtensionAPI,
+    batch = false,
   ): Promise<void> {
     this.inflightTracker.add(model);
 
@@ -353,16 +414,16 @@ export class EventManager {
     } catch (err) {
       if (!stopped) ctx.ui.notify(errorMessage(err), "error");
     } finally {
-      stop();
+      // Clean up directly: stop() flips `stopped`, which only the session
+      // switch should set (it suppresses the re-scan below).
+      for (const cleanup of cleanups) cleanup();
       this.loadCleanups.delete(stop);
-      // Remove only this model: batch reloads run loads concurrently, so a
-      // blanket reset would drop the other still-loading models and silence
-      // the session-switch guard for the rest of the batch.
+      // Remove only this model: batch reloads run loads concurrently.
       this.inflightTracker.remove(model);
 
       if (!stopped) {
         // Re-scan providers so the model registry reflects the new state
-        await this.serverManager.update(pi);
+        if (!batch) await this.serverManager.update(pi);
 
         ctx.ui.setStatus(PROVIDER_NAME, " ");
         ctx.ui.setStatus(PROVIDER_NAME, undefined);
