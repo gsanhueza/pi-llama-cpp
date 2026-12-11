@@ -109,6 +109,26 @@ export interface LlamaServer {
    * - **Winner**: `"llama-3-8b"` (longest match)
    */
   overrides?: Record<string, ModelOverride>;
+  /**
+   * Which models from this server to expose to Pi, mirroring pi's
+   * `defaultTools` semantics but with the server's reported model list as
+   * the implicit default (and without `+name` — a model can't be added if
+   * the server doesn't report it):
+   *
+   * | Setting | Base | Result |
+   * |---|---|---|
+   * | absent | reported | all reported models |
+   * | `[]` | — | zero models (provider registered, empty) |
+   * | `["m1", "m2"]` | plain entries | only `m1`, `m2` (allowlist replaces reported) |
+   * | `["-m1"]` | reported | reported minus `m1` (blocklist) |
+   * | `["m1", "-m2"]` | plain entries | `["m1"]` (`-m2` no-op — plain entries replace the reported list) |
+   *
+   * Matching is by exact model ID at initialize time. Entries that match
+   * nothing are dropped with a warning; a malformed array (a `+name` or
+   * non-string entry) is ignored wholesale — all reported models kept —
+   * also with a warning.
+   */
+  models?: string[];
 }
 
 /**

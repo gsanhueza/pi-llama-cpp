@@ -44,6 +44,29 @@ export class LlamaServerBuilder {
     return this;
   }
 
+  /**
+   * Appends one entry to the models filter. The entry is stored verbatim
+   * (plain name or `-name`); validation happens at the dialog layer.
+   */
+  addModel(entry: string): this {
+    this.data = { ...this.data, models: [...(this.data.models ?? []), entry] };
+    return this;
+  }
+
+  /**
+   * Removes the models-filter entry at `index`. Removing the last entry
+   * deletes the `models` key entirely — "show all models" again, matching
+   * the unset-on-empty convention of `optionalId`/`optionalName` (the UI
+   * cannot persist `[]`; an explicit empty filter stays settings-file-only).
+   */
+  removeModelAt(index: number): this {
+    const models = (this.data.models ?? []).filter((_, i) => i !== index);
+    this.data = { ...this.data };
+    if (models.length > 0) this.data.models = models;
+    else delete this.data.models;
+    return this;
+  }
+
   /** Returns the built server. */
   build(): LlamaServer {
     return this.data;

@@ -47,6 +47,13 @@ export const FIELDS = {
     description: "Custom display name",
     placeholder: "Local workstation",
   },
+  models: {
+    label: "Models filter",
+    note: "(empty = all models)",
+    description:
+      "Which models Pi sees (plain name = allowlist, -name = exclude)",
+    placeholder: "llama-3-8b or -llama",
+  },
   inputCost: {
     label: "Input cost",
     note: "(per 1M tokens)",
@@ -153,6 +160,8 @@ export class FieldMessages {
 export const TITLES = {
   edit: (term: string) => `Edit ${term}`,
   addServerStep: (step: 1 | 2 | 3) => `Add server · ${step}/3`,
+  addModel: "Add model entry",
+  deleteModel: "Delete model entry",
   addOverride: "Add override",
   deleteServer: "Delete server",
   deleteOverride: "Delete override",
@@ -162,7 +171,11 @@ export const TITLES = {
 export const HINTS = {
   /** Row description for an editable server in the `/models servers` list */
   serverRow:
-    "Enter: edit URL/id/name · (a) add server · (d) delete · Esc: done",
+    "Enter: edit URL/id/name/models · (a) add server · (d) delete · Esc: done",
+  /** Row description for a models-filter entry in the per-server entry list */
+  modelsEntryRow: "(a) add entry · (d) delete · Esc back",
+  /** Hint line when the models-filter entry list is empty */
+  emptyModelEntries: "  (a) add an entry (plain name or -name) · Esc back",
   /** Row description for an override entry in the per-server entry list */
   overrideEntryRow:
     "Enter: edit fields · (a) add override · (d) delete · Esc back",

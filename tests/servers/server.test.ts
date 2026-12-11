@@ -332,6 +332,135 @@ describe("Server initialize", () => {
     expect(mockRpc).not.toHaveBeenCalledWith("/props?autoload=false");
     expect(server.models.map((m) => m.id)).toEqual(["m"]);
   });
+
+  it("should apply the models filter and surface warnings", async () => {
+    mockRpc.mockResolvedValueOnce({
+      data: [{ id: "a" }, { id: "b" }, { id: "c" }],
+      object: "list",
+    });
+
+    const server = createRpcServer({
+      options: {
+        baseUrl: "http://127.0.0.1:9931",
+        models: ["a", "-b", "typo"],
+      },
+    });
+    server.initialize = Server.prototype.initialize;
+    await server.initialize();
+
+    // Plain entries replace the base: ["a"]; "-b" is a no-op on it.
+    expect(server.models.map((m) => m.id)).toEqual(["a"]);
+    expect(server.takeWarnings()).toHaveLength(1); // "typo" matches nothing
+    expect(server.takeWarnings()).toHaveLength(0); // drained
+  });
+
+  it("should keep zero models for an empty or unmatched filter", async () => {
+    mockRpc.mockResolvedValueOnce({
+      data: [{ id: "a" }, { id: "b" }],
+      object: "list",
+    });
+
+    const server = createRpcServer({
+      options: { baseUrl: "http://127.0.0.1:9931", models: [] },
+    });
+    server.initialize = Server.prototype.initialize;
+    await server.initialize();
+
+    expect(server.models).toEqual([]);
+    expect(server.takeWarnings()).toEqual([]);
+  });
+
+  it("should ignore a malformed filter (all reported models kept)", async () => {
+    mockRpc.mockResolvedValueOnce({ data: [{ id: "a" }], object: "list" });
+
+    const server = createRpcServer({
+      options: { baseUrl: "http://127.0.0.1:9931", models: ["+a"] },
+    });
+    server.initialize = Server.prototype.initialize;
+    await server.initialize();
+
+    expect(server.models.map((m) => m.id)).toEqual(["a"]);
+    expect(server.takeWarnings()).toHaveLength(1);
+  });
+});
+
+describe("Server.applyModelFilter", () => {
+  const reported = ["m1", "m2", "m3"];
+
+  it("should keep everything when the filter is absent", () => {
+    expect(Server.applyModelFilter(reported, undefined)).toEqual({
+      kept: reported,
+      warnings: [],
+    });
+  });
+
+  it("should keep zero models for an empty filter", () => {
+    expect(Server.applyModelFilter(reported, [])).toEqual({
+      kept: [],
+      warnings: [],
+    });
+  });
+
+  it("should treat plain entries as an allowlist", () => {
+    expect(Server.applyModelFilter(reported, ["m1", "m3"])).toEqual({
+      kept: ["m1", "m3"],
+      warnings: [],
+    });
+  });
+
+  it("should treat only-minus entries as a blocklist", () => {
+    expect(Server.applyModelFilter(reported, ["-m2"])).toEqual({
+      kept: ["m1", "m3"],
+      warnings: [],
+    });
+  });
+
+  it("should let plain entries replace the base before modifiers apply", () => {
+    expect(Server.applyModelFilter(reported, ["m1", "-m2"])).toEqual({
+      kept: ["m1"],
+      warnings: [],
+    });
+  });
+
+  it("should apply modifiers in order", () => {
+    expect(Server.applyModelFilter(reported, ["-m1", "-m2"])).toEqual({
+      kept: ["m3"],
+      warnings: [],
+    });
+  });
+
+  it("should warn on unmatched entries but keep zero models for an unmatched allowlist", () => {
+    const { kept, warnings } = Server.applyModelFilter(reported, ["typo"]);
+    expect(kept).toEqual([]);
+    expect(warnings).toEqual([
+      "Ignoring models entry 'typo' (matches no reported model)",
+    ]);
+  });
+
+  it("should warn on unmatched -name entries without touching the rest", () => {
+    expect(Server.applyModelFilter(reported, ["-nope"])).toEqual({
+      kept: reported,
+      warnings: ["Ignoring models entry '-nope' (matches no reported model)"],
+    });
+  });
+
+  it("should fail soft on +name and non-string entries", () => {
+    for (const entries of [["+m1"], ["m1", 42], "not-an-array"]) {
+      expect(Server.applyModelFilter(reported, entries as never)).toEqual({
+        kept: reported,
+        warnings: [
+          `Ignoring invalid models filter (takes plain names or -name entries): ${JSON.stringify(entries)}`,
+        ],
+      });
+    }
+  });
+
+  it("should deduplicate kept models", () => {
+    expect(Server.applyModelFilter(reported, ["m1", "m1"])).toEqual({
+      kept: ["m1"],
+      warnings: [],
+    });
+  });
 });
 
 describe("Server pollModelStatus timeout", () => {

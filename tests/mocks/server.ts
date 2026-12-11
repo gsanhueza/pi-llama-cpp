@@ -93,6 +93,7 @@ export const createMockServer = (
       customName: options?.customName,
       headers: options?.headers,
       overrides: options?.overrides,
+      models: options?.models,
     },
     apiClient,
   );

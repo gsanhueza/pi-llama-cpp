@@ -176,14 +176,50 @@ With this config, the servers will appear in Pi as **Llama.cpp (Local Server)** 
 
 #### Server Options
 
-| Option    | Type   | Required | Description                                                                        |
-| --------- | ------ | -------- | ---------------------------------------------------------------------------------- |
-| `url`     | string | Yes      | The URL of the llama.cpp server                                                    |
-| `id`      | string | No       | Custom provider ID (used for API key auth). Defaults to `llama-server=<url>`       |
-| `name`    | string | No       | Display name for the server in the UI (shown as `Llama.cpp (<name>)`)              |
-| `headers` | object | No       | Extra HTTP headers sent with every request (see [Custom headers](#custom-headers)) |
+| Option    | Type     | Required | Description                                                                        |
+| --------- | -------- | -------- | ---------------------------------------------------------------------------------- |
+| `url`     | string   | Yes      | The URL of the llama.cpp server                                                    |
+| `id`      | string   | No       | Custom provider ID (used for API key auth). Defaults to `llama-server=<url>`       |
+| `name`    | string   | No       | Display name for the server in the UI (shown as `Llama.cpp (<name>)`)              |
+| `headers` | object   | No       | Extra HTTP headers sent with every request (see [Custom headers](#custom-headers)) |
+| `models`  | string[] | No       | Which models to expose (see [Model filter](#model-filter))                         |
 
 > **Note:** If you set a custom `id`, you can use it in `~/.pi/agent/auth.json`. The extension will also fall back to the URL-based ID if no key is found for the custom `id`.
+
+#### Model filter
+
+Each server accepts an optional `models` array controlling which of the
+server's reported models Pi sees — mirroring pi's `defaultTools` semantics
+(without `+name`, since a model can't be added if the server doesn't report
+it):
+
+```json
+{
+  "url": "http://127.0.0.1:9931",
+  "models": ["llama-3-8b", "-qwen2"]
+}
+```
+
+| Setting         | Result                                                                      |
+| --------------- | --------------------------------------------------------------------------- |
+| absent          | all reported models                                                         |
+| `[]`            | zero models                                                                 |
+| `["m1", "m2"]`  | only `m1` and `m2` (allowlist)                                              |
+| `["-m1"]`       | all reported models except `m1` (blocklist)                                 |
+| `["m1", "-m2"]` | only `m1` — plain entries replace the reported list, then `-` entries apply |
+
+Matching is by exact model ID (including quantization suffixes) each time the
+server's models are scanned. Entries matching nothing are dropped with a
+warning (shown at startup); a malformed entry (`+name`, non-string) makes the
+whole array ignored — all reported models kept — also with a warning. A fully
+unmatched allowlist keeps zero models, not all. Filtering applies at model
+registration, so filtered-out models are hidden from `/models` and Pi's model
+picker automatically.
+
+The filter can also be edited in-session: run `/models servers`, select a
+server, and open its **Models filter** row. Entries are added (press **a**,
+enter one name — plain or `-name`) and deleted (press **d**) one at a time;
+removing the last entry clears the filter entirely (all models shown again).
 
 #### Settings Options
 

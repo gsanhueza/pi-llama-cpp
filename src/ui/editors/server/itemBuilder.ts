@@ -1,16 +1,27 @@
 import { getSettingsListTheme } from "@earendil-works/pi-coding-agent";
 import type { SettingItem } from "@earendil-works/pi-tui";
 import { SettingsList } from "@earendil-works/pi-tui";
+import type { DialogFactory } from "../../dialog/factory";
 import type { LlamaServer } from "../../../interfaces/settings";
-import { FieldMessages, HINTS, TITLES } from "../../strings";
+import type { BaseViewOptions } from "../../views/listOptions";
+import { FIELDS, FieldMessages, HINTS, TITLES } from "../../strings";
 import { ItemBuilder } from "../itemBuilder";
 import { ServerFields, type ServerField } from "./fields";
 import { ServerDisplay } from "./utils";
+import { ModelsFilterView } from "./modelsView";
 
 /**
  * Builds `SettingItem` objects for server rows and their field-edit submenus.
  */
 export class ServerItemBuilder extends ItemBuilder<LlamaServer, ServerField> {
+  constructor(
+    dialogs: DialogFactory,
+    /** Options for constructing the models-filter drill-down view. */
+    private readonly baseOptions?: BaseViewOptions,
+  ) {
+    super(dialogs);
+  }
+
   protected override get fields(): readonly ServerField[] {
     return ServerFields.all;
   }
@@ -36,7 +47,8 @@ export class ServerItemBuilder extends ItemBuilder<LlamaServer, ServerField> {
 
   /**
    * Builds the `SettingItem` for one server row in the top-level list.
-   * Enter drills into the server's field-edit submenu.
+   * Enter drills into the server's field-edit submenu, which ends with a
+   * models-filter row opening the per-entry editor instead.
    * @returns The built `SettingItem`.
    */
   buildRow(
@@ -67,8 +79,52 @@ export class ServerItemBuilder extends ItemBuilder<LlamaServer, ServerField> {
             },
           };
         });
+
+        // The field list, captured so the models editor can refresh the
+        // row summary after closing — the captured `server` is stale
+        // after persists.
+        let fieldList: SettingsList | undefined;
+
+        // Models-filter row: opens the per-entry editor (add/delete one
+        // at a time) instead of a single-value InputDialog. Appended after
+        // the registry fields so the wizard and `editServer` stay
+        // registry-driven.
+        items.push({
+          id: "models",
+          label: FIELDS.models.label,
+          description: FieldMessages.of(FIELDS.models),
+          currentValue: modelsSummary(server),
+          submenu: (
+            _cv: string,
+            modelsDone: (selectedValue?: string) => void,
+          ) => {
+            if (!this.baseOptions) {
+              modelsDone();
+              return new SettingsList(
+                [],
+                3,
+                getSettingsListTheme(),
+                () => {},
+                () => {},
+              );
+            }
+            const options = this.baseOptions;
+            const view = new ModelsFilterView(options, index, () => {
+              // Refresh the summary from the live snapshot — the
+              // captured `server` is stale after persists.
+              fieldList?.updateValue(
+                "models",
+                modelsSummary(options.servers[index]),
+              );
+              modelsDone();
+            });
+            view.focused = true;
+            return view;
+          },
+        } satisfies SettingItem);
+
         onSubmenuChange();
-        return new SettingsList(
+        fieldList = new SettingsList(
           items,
           Math.min(items.length + 2, 15),
           getSettingsListTheme(),
@@ -78,7 +134,13 @@ export class ServerItemBuilder extends ItemBuilder<LlamaServer, ServerField> {
             done();
           },
         );
+        return fieldList;
       },
     };
   }
+}
+
+/** Row summary for the models-filter row: entry count or `all models`. */
+function modelsSummary(server: LlamaServer): string {
+  return server.models ? `${server.models.length} entries` : "all models";
 }

@@ -159,6 +159,7 @@ export class SettingsReader implements ServerSettingsResolver {
         customName: config?.name,
         headers: config?.headers,
         overrides,
+        models: config?.models,
       });
     }
     return configs;

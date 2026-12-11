@@ -234,7 +234,9 @@ export class ServerManager {
     // Post-process initialization results
     for (let i = 0; i < initResults.length; i++) {
       if (initResults[i].status === "fulfilled") {
-        fresh.push(candidates[i]);
+        const server = candidates[i];
+        this.warnings.push(...server.takeWarnings());
+        fresh.push(server);
       } else {
         this.errors.push(providerUnreachable(candidates[i].baseUrl));
       }

@@ -90,7 +90,10 @@ export class ServersView extends View implements ServersViewHandle {
    * Builds the top-level settings list with health probes and field submenus.
    */
   async buildSettingsList(): Promise<SettingsList> {
-    const builder = new ServerItemBuilder(this.controller.dialogs);
+    const builder = new ServerItemBuilder(
+      this.controller.dialogs,
+      this.controller.options,
+    );
     const serverTimeout =
       this.controller.options.serverTimeout ??
       ServerTimeoutSettingsItem.defaultValue;

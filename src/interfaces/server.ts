@@ -70,4 +70,9 @@ export interface ServerOptions {
    * {@link ModelOverride} for the fallback semantics of each field.
    */
   overrides?: Record<string, ModelOverride>;
+  /**
+   * Model filter resolved from `llamaSettings.servers[].models`. See
+   * {@link LlamaServer.models} for the semantics.
+   */
+  models?: string[];
 }
