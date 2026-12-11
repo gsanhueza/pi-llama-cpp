@@ -12,6 +12,7 @@ import type { ModelOverride } from "../interfaces/settings";
 import { Model } from "../models/model";
 import { LlamaServerChannel } from "../sse/llamaServerChannel";
 import { ServerIds } from "../utils/serverIds";
+import { warnUser } from "../ui/notifyMessages";
 
 /**
  * Base server class holding the HTTP client, settings resolver, SSE
@@ -155,7 +156,9 @@ export abstract class Server {
       entries.some((e) => typeof e !== "string" || e.startsWith("+"))
     ) {
       warnings.push(
-        `Ignoring invalid models filter (takes plain names or -name entries): ${JSON.stringify(entries)}`,
+        warnUser(
+          `Ignoring invalid models filter (takes plain names or -name entries): ${JSON.stringify(entries)}`,
+        ),
       );
       return { kept: reported, warnings };
     }
@@ -171,7 +174,7 @@ export abstract class Server {
     for (const e of entries) {
       if (!valid.includes(e)) {
         warnings.push(
-          `Ignoring models entry '${e}' (matches no reported model)`,
+          warnUser(`Ignoring models entry '${e}' (matches no reported model)`),
         );
       }
     }

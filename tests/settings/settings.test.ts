@@ -417,6 +417,7 @@ describe("resolveShowServerUrls", () => {
 
 describe("resolveServerConfigs", () => {
   const mockGetAgentDir = vi.mocked(getAgentDir);
+  let savedLlamaServerUrl: string | undefined;
   const mockGetProjectSettings = vi.mocked(
     mockSettingsManager.getProjectSettings,
   );
@@ -425,10 +426,15 @@ describe("resolveServerConfigs", () => {
   );
 
   afterEach(() => {
-    delete process.env.LLAMA_SERVER_URL;
+    // Restore the shell's value; tests that set it must rely on the
+    // beforeEach cleanup below.
+    if (savedLlamaServerUrl !== undefined)
+      process.env.LLAMA_SERVER_URL = savedLlamaServerUrl;
   });
 
   beforeEach(() => {
+    savedLlamaServerUrl = process.env.LLAMA_SERVER_URL;
+    delete process.env.LLAMA_SERVER_URL;
     vi.clearAllMocks();
     mockGetAgentDir.mockReturnValue("/fake/agent/dir");
     mockGetProjectSettings.mockReturnValue({});
@@ -1000,6 +1006,7 @@ describe("Server with overrides", () => {
 
 describe("resolveServerConfigs passes overrides", () => {
   const mockGetAgentDir = vi.mocked(getAgentDir);
+  let savedLlamaServerUrl: string | undefined;
   const mockGetProjectSettings = vi.mocked(
     mockSettingsManager.getProjectSettings,
   );
@@ -1007,9 +1014,14 @@ describe("resolveServerConfigs passes overrides", () => {
     mockSettingsManager.getGlobalSettings,
   );
 
-  afterEach(() => {});
+  afterEach(() => {
+    if (savedLlamaServerUrl !== undefined)
+      process.env.LLAMA_SERVER_URL = savedLlamaServerUrl;
+  });
 
   beforeEach(() => {
+    savedLlamaServerUrl = process.env.LLAMA_SERVER_URL;
+    delete process.env.LLAMA_SERVER_URL;
     vi.clearAllMocks();
     mockGetAgentDir.mockReturnValue("/fake/agent/dir");
     mockGetProjectSettings.mockReturnValue({});
@@ -1185,6 +1197,7 @@ describe("Server.findOverrideForModel", () => {
 
 describe("resolveUrls", () => {
   const mockGetAgentDir = vi.mocked(getAgentDir);
+  let savedLlamaServerUrl: string | undefined;
   const mockGetProjectSettings = vi.mocked(
     mockSettingsManager.getProjectSettings,
   );
@@ -1194,10 +1207,15 @@ describe("resolveUrls", () => {
   const mockReload = vi.mocked(mockSettingsManager.reload);
 
   afterEach(() => {
-    delete process.env.LLAMA_SERVER_URL;
+    // Restore the shell's value; tests that set it must rely on the
+    // beforeEach cleanup below.
+    if (savedLlamaServerUrl !== undefined)
+      process.env.LLAMA_SERVER_URL = savedLlamaServerUrl;
   });
 
   beforeEach(() => {
+    savedLlamaServerUrl = process.env.LLAMA_SERVER_URL;
+    delete process.env.LLAMA_SERVER_URL;
     vi.clearAllMocks();
     mockGetAgentDir.mockReturnValue("/fake/agent/dir");
     mockGetProjectSettings.mockReturnValue({});
@@ -1271,6 +1289,7 @@ describe("resolveUrls", () => {
 
 describe("URL resolution warnings", () => {
   const mockGetAgentDir = vi.mocked(getAgentDir);
+  let savedLlamaServerUrl: string | undefined;
   const mockGetProjectSettings = vi.mocked(
     mockSettingsManager.getProjectSettings,
   );
@@ -1280,10 +1299,15 @@ describe("URL resolution warnings", () => {
   const mockReload = vi.mocked(mockSettingsManager.reload);
 
   afterEach(() => {
-    delete process.env.LLAMA_SERVER_URL;
+    // Restore the shell's value; tests that set it must rely on the
+    // beforeEach cleanup below.
+    if (savedLlamaServerUrl !== undefined)
+      process.env.LLAMA_SERVER_URL = savedLlamaServerUrl;
   });
 
   beforeEach(() => {
+    savedLlamaServerUrl = process.env.LLAMA_SERVER_URL;
+    delete process.env.LLAMA_SERVER_URL;
     vi.clearAllMocks();
     mockGetAgentDir.mockReturnValue("/fake/agent/dir");
     mockGetProjectSettings.mockReturnValue({});
@@ -1298,7 +1322,7 @@ describe("URL resolution warnings", () => {
     const result = await manager.resolveUrls();
     expect(result).toEqual(["http://good:9931"]);
     expect(manager.takeWarnings()).toEqual([
-      "Ignoring invalid server URL 'invalid-url' (needs http(s)://)",
+      "[pi-llama-cpp]\nIgnoring invalid server URL 'invalid-url' (needs http(s)://)",
     ]);
   });
 
@@ -1312,7 +1336,7 @@ describe("URL resolution warnings", () => {
     const result = await manager.resolveUrls();
     expect(result).toEqual(["http://good:9931"]);
     expect(manager.takeWarnings()).toEqual([
-      "Ignoring invalid server URL 'bad-url' (needs http(s)://)",
+      "[pi-llama-cpp]\nIgnoring invalid server URL 'bad-url' (needs http(s)://)",
     ]);
   });
 
@@ -1505,6 +1529,18 @@ describe("resolveThinkingBudgets undefined fallback", () => {
 });
 
 describe("parseUrls edge cases", () => {
+  let savedLlamaServerUrl: string | undefined;
+
+  afterEach(() => {
+    if (savedLlamaServerUrl !== undefined)
+      process.env.LLAMA_SERVER_URL = savedLlamaServerUrl;
+  });
+
+  beforeEach(() => {
+    savedLlamaServerUrl = process.env.LLAMA_SERVER_URL;
+    delete process.env.LLAMA_SERVER_URL;
+  });
+
   it("should skip empty URL segments from trailing semicolons", async () => {
     mockSettingsManager.getProjectSettings.mockReturnValue({
       llamaSettings: {

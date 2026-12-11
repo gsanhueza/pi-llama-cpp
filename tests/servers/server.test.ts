@@ -467,14 +467,16 @@ describe("Server.applyModelFilter", () => {
     const { kept, warnings } = Server.applyModelFilter(reported, ["typo"]);
     expect(kept).toEqual([]);
     expect(warnings).toEqual([
-      "Ignoring models entry 'typo' (matches no reported model)",
+      "[pi-llama-cpp]\nIgnoring models entry 'typo' (matches no reported model)",
     ]);
   });
 
   it("should warn on unmatched -name entries without touching the rest", () => {
     expect(Server.applyModelFilter(reported, ["-nope"])).toEqual({
       kept: reported,
-      warnings: ["Ignoring models entry '-nope' (matches no reported model)"],
+      warnings: [
+        "[pi-llama-cpp]\nIgnoring models entry '-nope' (matches no reported model)",
+      ],
     });
   });
 
@@ -483,7 +485,7 @@ describe("Server.applyModelFilter", () => {
       expect(Server.applyModelFilter(reported, entries as never)).toEqual({
         kept: reported,
         warnings: [
-          `Ignoring invalid models filter (takes plain names or -name entries): ${JSON.stringify(entries)}`,
+          `[pi-llama-cpp]\nIgnoring invalid models filter (takes plain names or -name entries): ${JSON.stringify(entries)}`,
         ],
       });
     }

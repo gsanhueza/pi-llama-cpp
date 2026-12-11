@@ -553,13 +553,13 @@ describe("ServerManager", () => {
       vi.mocked(settingsStub.resolveServerConfigs).mockResolvedValue([]);
       // Warnings pushed by URL parsing during resolveServerConfigs
       vi.mocked(settingsStub.takeWarnings).mockReturnValueOnce([
-        "Ignoring invalid server URL 'nope' (needs http(s)://)",
+        "[pi-llama-cpp]\nIgnoring invalid server URL 'nope' (needs http(s)://)",
       ]);
 
       await manager.update(mockPi);
 
       expect(manager.getWarnings()).toEqual([
-        "Ignoring invalid server URL 'nope' (needs http(s)://)",
+        "[pi-llama-cpp]\nIgnoring invalid server URL 'nope' (needs http(s)://)",
       ]);
     });
   });

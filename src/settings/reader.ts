@@ -6,6 +6,7 @@ import {
   SETTINGS_KEY,
   THINKING_BUDGETS,
 } from "../constants";
+import { warnUser } from "../ui/notifyMessages";
 import { AutoloadOnMessageSettingsItem } from "./items/autoloadOnMessage";
 import { PollingIntervalSettingsItem } from "./items/pollingInterval";
 import { PollingTimeoutSettingsItem } from "./items/pollingTimeout";
@@ -118,7 +119,7 @@ export class SettingsReader implements ServerSettingsResolver {
         if (u.length === 0) return false;
         if (!ServerUrl.isValid(u)) {
           this.warnings.push(
-            `Ignoring invalid server URL '${u}' (needs http(s)://)`,
+            warnUser(`Ignoring invalid server URL '${u}' (needs http(s)://)`),
           );
           return false;
         }
