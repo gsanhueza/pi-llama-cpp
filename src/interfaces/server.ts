@@ -1,3 +1,6 @@
+import type { ModelsEndpoint } from "./endpoints/models";
+import type { PropsEndpoint } from "./endpoints/props";
+import type { ServerStatus } from "../enums/serverStatus";
 import type { ModelOverride } from "./settings";
 
 /**
@@ -75,4 +78,21 @@ export interface ServerOptions {
    * {@link LlamaServer.models} for the semantics.
    */
   models?: string[];
+}
+
+/**
+ * Result of the shared health/auth/props probe ({@link Server.probe}).
+ *
+ * `models`/`props` are the parsed endpoint bodies, set only when the probe
+ * reaches `READY`: `models` is always the `/v1/models` payload then, while
+ * `props` stays undefined when the fetch failed (404 on servers without
+ * `/props`, HTML from an SPA catch-all).
+ */
+export interface ProbeResult {
+  /** The classified server status. */
+  status: ServerStatus;
+  /** Parsed `/v1/models` body when `status` is READY. */
+  models?: ModelsEndpoint;
+  /** Parsed `/props` body when `status` is READY and the fetch succeeded. */
+  props?: PropsEndpoint;
 }

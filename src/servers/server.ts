@@ -4,7 +4,9 @@ import { Mode } from "../enums/mode";
 import { ServerStatus } from "../enums/serverStatus";
 import { Status } from "../enums/status";
 import { ModelsEndpoint } from "../interfaces/endpoints/models";
+import type { PropsEndpoint } from "../interfaces/endpoints/props";
 import type {
+  ProbeResult,
   ServerOptions,
   ServerSettingsResolver,
 } from "../interfaces/server";
@@ -193,32 +195,29 @@ export abstract class Server {
   }
 
   /**
-   * Stateless health check for callers without a `Server` instance (editor
-   * UIs probing draft URLs). Classifies health (`/health`) and auth
-   * (`/v1/models`) concurrently.
+   * Shared probe for callers without a `Server` instance — health, auth and
+   * props in one pass, with one auth policy: a 401 on either `/v1/models`
+   * or `/props` means UNAUTHORIZED (some servers, e.g. legacy, keep
+   * `/v1/models` open while guarding `/props`, so the models probe alone
+   * can't catch a wrong key).
    *
-   * - Health fails (timeout)  → `TIMEOUT`
-   * - Health fails (other)    → `UNREACHABLE`
-   * - Health 200 + auth 401   → `UNAUTHORIZED`
-   * - Health 200 + auth fails → `TIMEOUT` / `UNREACHABLE`
-   * - Both OK                 → `READY`
+   * - Health fails (timeout)          → `TIMEOUT`
+   * - Health fails (other)            → `UNREACHABLE`
+   * - Health 200 + models/props 401   → `UNAUTHORIZED`
+   * - Health 200 + models fails       → `TIMEOUT` / `UNREACHABLE`
+   * - Health 200 + rest OK            → `READY` with the parsed bodies
+   *
+   * A failed props fetch is otherwise tolerated (404 on servers without
+   * `/props`, HTML from an SPA catch-all): `props` stays undefined.
    *
    * @param client ApiClient configured with the server URL and auth key
-   * @param timeout Maximum time (ms) for both probes
-   * @returns The classified server status
+   * @param timeout Maximum time (ms) for the probes
+   * @returns The classified status and, when READY, the parsed endpoint bodies
    */
-  static async check(
+  static async probe(
     client: ApiClient,
-    timeout: number,
-  ): Promise<ServerStatus> {
-    const classify = (reason: unknown): ServerStatus => {
-      if (reason instanceof ApiError && reason.type === "authentication")
-        return ServerStatus.UNAUTHORIZED;
-      return Server.isTimeout(reason)
-        ? ServerStatus.TIMEOUT
-        : ServerStatus.UNREACHABLE;
-    };
-
+    timeout?: number,
+  ): Promise<ProbeResult> {
     try {
       // Health gate first: dead hosts fail fast, leaving live hosts unstarved.
       const healthStatus = await client.get<number>(
@@ -226,14 +225,54 @@ export abstract class Server {
         timeout,
         RequestPolicy.Status,
       );
-      if (healthStatus !== 200) return ServerStatus.UNREACHABLE;
+      if (healthStatus !== 200) return { status: ServerStatus.UNREACHABLE };
 
-      // Auth probe only after health passes.
-      await client.get(`${ENDPOINT_PREFIX}/models`, timeout);
-      return ServerStatus.READY;
+      // Auth + props only after health passes.
+      const [auth, props] = await Promise.allSettled([
+        client.get<ModelsEndpoint>(`${ENDPOINT_PREFIX}/models`, timeout),
+        client.get<PropsEndpoint>("/props?autoload=false", timeout),
+      ]);
+
+      // 401 on either probe is a wrong key.
+      for (const r of [auth, props]) {
+        if (
+          r.status === "rejected" &&
+          r.reason instanceof ApiError &&
+          r.reason.type === "authentication"
+        )
+          return { status: ServerStatus.UNAUTHORIZED };
+      }
+
+      if (auth.status === "rejected") throw auth.reason;
+
+      return {
+        status: ServerStatus.READY,
+        models: auth.value,
+        props: props.status === "fulfilled" ? props.value : undefined,
+      };
     } catch (err) {
-      return classify(err);
+      return {
+        status: Server.isTimeout(err)
+          ? ServerStatus.TIMEOUT
+          : ServerStatus.UNREACHABLE,
+      };
     }
+  }
+
+  /**
+   * Stateless health check for callers without a `Server` instance (editor
+   * UIs probing draft URLs). Delegates to {@link Server.probe} and drops the
+   * parsed bodies.
+   *
+   * @param client ApiClient configured with the server URL and auth key
+   * @param timeout Maximum time (ms) for the probes
+   * @returns The classified server status
+   */
+  static async check(
+    client: ApiClient,
+    timeout: number,
+  ): Promise<ServerStatus> {
+    return (await Server.probe(client, timeout)).status;
   }
 
   /**
