@@ -72,12 +72,7 @@ export class ServerManager {
     const oldServers = [...this.servers];
 
     // Discover, initialize, and filter out failures
-    const { fresh } = await this.initializeServers(
-      pi,
-      timeout,
-      errors,
-      warnings,
-    );
+    const fresh = await this.initializeServers(pi, timeout, errors, warnings);
 
     // Surface warnings from strict URL parsing (dropped invalid entries).
     // Drained after the scan: the warnings are pushed during the scan, so
@@ -192,14 +187,14 @@ export class ServerManager {
    *
    * @param pi The Pi extension API
    * @param timeout Server timeout for factory creation
-   * @returns Initialized server list and the set of seen provider IDs
+   * @returns Initialized server list
    */
   private async initializeServers(
     pi: ExtensionAPI,
     timeout?: number,
     errors: string[] = [],
     warnings: string[] = [],
-  ): Promise<{ fresh: Server[]; seenIds: Set<string> }> {
+  ): Promise<Server[]> {
     const fresh: Server[] = [];
     const seenIds = new Set<string>(); // dedupe repeated providerIds
 
@@ -256,7 +251,7 @@ export class ServerManager {
       }
     }
 
-    return { fresh, seenIds };
+    return fresh;
   }
 
   /**
