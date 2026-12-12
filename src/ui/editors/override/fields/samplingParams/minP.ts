@@ -11,13 +11,6 @@ export class MinPField extends FloatField {
     super("samplingParams", "min_p", FIELDS.samplingParamsMinP);
   }
 
-  readonly validate: (raw: string) => string | null = (raw) => {
-    const trimmed = raw.trim();
-    if (trimmed === "") return null;
-    const n = Number(trimmed);
-    return isFinite(n) ? trimmed : null;
-  };
-
   override displayValue(entry: OverrideEntry): string {
     const value = entry.override.samplingParams?.min_p;
     return value !== undefined && value !== null ? String(value) : "\u2014";

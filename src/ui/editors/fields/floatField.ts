@@ -2,6 +2,7 @@ import type { ModelOverride } from "../../../interfaces/settings";
 import { InputField } from "./inputField";
 import { Field } from "../../strings";
 import { OverrideEntry } from "../override/entry";
+import type { InputValidator } from "../override/fields/base";
 
 /**
  * Generic float input field for any nested object in `ModelOverride`.
@@ -9,8 +10,8 @@ import { OverrideEntry } from "../override/entry";
  * @param target — top-level key of the object (e.g. "cost")
  * @param property — key within that object
  *
- * Subclasses provide their own `validate` and may override `apply`
- * to customize zero handling.
+ * Subclasses may override `validate` (the default accepts finite
+ * numbers) and may override `apply` to customize zero handling.
  */
 export class FloatField extends InputField {
   readonly id: string;
@@ -25,6 +26,14 @@ export class FloatField extends InputField {
     this.id = property;
     this.field = field;
   }
+
+  /** Trims and accepts finite numbers (empty → null); everything else → null. */
+  readonly validate: InputValidator = (raw) => {
+    const trimmed = raw.trim();
+    if (trimmed === "") return null;
+    const n = Number(trimmed);
+    return isFinite(n) ? trimmed : null;
+  };
 
   displayValue(entry: OverrideEntry): string {
     const obj = entry.override[this.target as keyof ModelOverride];
