@@ -230,4 +230,43 @@ describe("ServerFactory.create", () => {
     expect(result.status).toBe(ServerStatus.READY);
     expect(result.server).toBeInstanceOf(LegacyServer);
   });
+
+  it("should reject a guarded legacy server when the key is wrong", async () => {
+    // Legacy servers keep /v1/models open while guarding /props, so the
+    // models probe passes — the props 401 is what catches the wrong key.
+    const resolver = makeResolverStub();
+
+    const factory = new ServerFactory();
+    const result = await factory.create(
+      resolver,
+      { baseUrl: "http://127.0.0.1:8080" },
+      1000,
+      stubFetch(async (url: string) => {
+        if (url.includes("/health"))
+          return { ok: true, status: 200, json: async () => ({}) };
+        if (url.includes("/props"))
+          return {
+            ok: false,
+            status: 401,
+            json: async () => ({
+              error: {
+                message: "Invalid API Key",
+                type: "authentication_error",
+                code: 401,
+              },
+            }),
+          };
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            data: [{ id: "/models/granite.gguf", max_model_len: 32768 }],
+          }),
+        };
+      }),
+    );
+
+    expect(result.status).toBe(ServerStatus.UNAUTHORIZED);
+    expect(result.server).toBeNull();
+  });
 });

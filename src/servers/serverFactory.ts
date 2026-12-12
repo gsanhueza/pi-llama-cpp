@@ -106,6 +106,17 @@ export class ServerFactory {
       return { server: null, status: ServerStatus.UNAUTHORIZED };
     }
 
+    // Props auth rejection: some servers (e.g. legacy) keep /v1/models
+    // open while guarding /props, so the models probe can't catch a wrong
+    // key — a props 401 is still an unauthorized server.
+    if (
+      props.status === "rejected" &&
+      props.reason instanceof ApiError &&
+      props.reason.type === "authentication"
+    ) {
+      return { server: null, status: ServerStatus.UNAUTHORIZED };
+    }
+
     // Non-auth auth rejection: server reachable but broken
     if (auth.status === "rejected") {
       return { server: null, status: ServerStatus.UNREACHABLE };
@@ -119,7 +130,8 @@ export class ServerFactory {
     }
 
     // Mode detection — a rejected props fetch (e.g. HTML from an SPA
-    // catch-all) signals undefined → GENERIC.
+    // catch-all, or a 404 on servers without /props) signals
+    // undefined → GENERIC.
     const mode = detectMode(
       props.status === "fulfilled" ? props.value : undefined,
       modelsData,
