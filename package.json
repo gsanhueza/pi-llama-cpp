@@ -1,6 +1,6 @@
 {
   "name": "pi-llama-cpp",
-  "version": "0.24.0",
+  "version": "0.25.0",
   "description": "Pi extension for llama.cpp integration. Supports multiple router/single/legacy/llama-swap servers.",
   "keywords": [
     "pi",
@@ -42,7 +42,7 @@
     "@earendil-works/pi-tui": ">=1.6.0"
   },
   "devDependencies": {
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "^5.1.2",
     "prettier-plugin-organize-imports": "^4.3.0",
     "vitest": "^5.1.2"
