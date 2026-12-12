@@ -51,8 +51,7 @@ export class RushMenu extends BaseMenu {
       baseUrl: track.serverUrl,
       getApiKey: () => apiKey,
       getPollingInterval: () => this.settings.resolvePollingInterval(),
-      getHeaders: () =>
-        this.settings.resolveHeaders(track.providerId, undefined),
+      getHeaders: () => track.headers,
     });
 
     try {

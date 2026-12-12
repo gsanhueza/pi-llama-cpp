@@ -6,6 +6,7 @@ export interface CompletionInfo {
   serverUrl: string;
   completionId: string;
   providerId: string;
+  headers?: Record<string, string>;
 }
 
 /**

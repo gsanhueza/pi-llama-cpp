@@ -452,6 +452,7 @@ export class EventManager {
       serverUrl: server.baseUrl,
       completionId: data.id,
       providerId: server.providerId,
+      headers: server.headers,
     });
   }
 

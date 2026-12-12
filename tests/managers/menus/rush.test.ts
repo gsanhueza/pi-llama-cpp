@@ -109,4 +109,35 @@ describe("RushMenu", () => {
 
     vi.restoreAllMocks();
   });
+
+  it("sends the tracked server headers with the control request", async () => {
+    tracker.set({
+      modelId: "model-a",
+      serverUrl: "http://localhost:9931",
+      completionId: "comp-123",
+      providerId: "llama-server",
+      headers: { "X-Access-Token": "tok" },
+    });
+
+    // No `post` spy here: the real ApiClient path runs so the fetch init
+    // (where headers land) is observable.
+    const fetchMock = vi.fn().mockResolvedValue({
+      status: 200,
+      text: () => Promise.resolve(""),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const menu = new RushMenu(settings, tracker);
+    await menu.show(ctx);
+
+    expect(ctx.ui.notify).toHaveBeenCalledWith(
+      expect.stringContaining("Skipped thinking"),
+      "info",
+    );
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toContain("/v1/chat/completions/control");
+    expect(init.headers).toMatchObject({ "X-Access-Token": "tok" });
+
+    vi.unstubAllGlobals();
+  });
 });

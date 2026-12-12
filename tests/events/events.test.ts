@@ -1,6 +1,7 @@
 import type {
   ExtensionAPI,
   ExtensionContext,
+  ProviderStreamEvent,
 } from "@earendil-works/pi-coding-agent";
 import type { ModelSelectEvent } from "../../src/interfaces/events";
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
@@ -19,7 +20,7 @@ import type { Server } from "../../src/servers/server";
 import { createMockModel } from "../mocks/model";
 import { createMockPi } from "../mocks/context";
 import { createMockServer, createTestServer } from "../mocks/server";
-import { makeSettingsStub } from "../mocks/settings";
+import { makeResolverStub, makeSettingsStub } from "../mocks/settings";
 
 /**
  * Injected settings stub (EventManager and — in the live-list test — the
@@ -1173,5 +1174,31 @@ describe("EventManager.loadWithFeedback default path", () => {
     await eventManager.loadWithFeedback(model, createMockCtx(), mockPi);
 
     expect(updateSpy).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("EventManager.onProviderStreamEvent", () => {
+  it("should track the completion with the server's resolved headers", () => {
+    const server = createMockServer({
+      options: { baseUrl: "http://gateway:9931" },
+      resolver: makeResolverStub({
+        resolveHeaders: vi.fn(() => ({ "X-Access-Token": "tok" })),
+      }),
+    });
+    const eventManager = createEventManager(server);
+
+    eventManager.onProviderStreamEvent({
+      provider: server.providerId,
+      model: "model-a",
+      data: { id: "comp-1" },
+    } as ProviderStreamEvent);
+
+    expect(completionTracker.completion).toEqual({
+      modelId: "model-a",
+      serverUrl: "http://gateway:9931",
+      completionId: "comp-1",
+      providerId: server.providerId,
+      headers: { "X-Access-Token": "tok" },
+    });
   });
 });
