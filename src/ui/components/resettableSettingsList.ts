@@ -159,7 +159,8 @@ export class ResettableSettingsList extends SettingsList {
    * @returns An array of rendered text lines.
    */
   override render(width: number): string[] {
-    const lines = super.render(width);
+    // Copy: super may return the submenu's cached render output (pi-tui >= 1.6.0).
+    const lines = [...super.render(width)];
     const last = lines[lines.length - 1];
     if (last === undefined) return lines;
 

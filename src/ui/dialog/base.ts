@@ -41,7 +41,7 @@ export abstract class BaseDialog {
     this.tui.requestRender();
   }
 
-  render(width: number): string[] {
+  render(width: number): readonly string[] {
     return this.frame.render(width);
   }
 

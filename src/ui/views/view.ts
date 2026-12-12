@@ -14,7 +14,7 @@ import type { SettingsList } from "@earendil-works/pi-tui";
 export abstract class View implements Component {
   protected list: SettingsList | null = null;
 
-  render(width: number): string[] {
+  render(width: number): readonly string[] {
     return this.list?.render(width) ?? ["Loading..."];
   }
 

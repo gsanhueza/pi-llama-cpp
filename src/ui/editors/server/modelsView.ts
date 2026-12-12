@@ -96,12 +96,13 @@ export class ModelsFilterView extends View {
   }
 
   /** Delegates to the active dialog if open, otherwise renders the list. */
-  override render(width: number): string[] {
+  override render(width: number): readonly string[] {
     const dialog = this.controller.getActiveDialog();
     if (dialog) {
       return dialog.render(width);
     }
-    const lines = super.render(width);
+    // Copy: super may return the submenu's cached render output (pi-tui >= 1.6.0).
+    const lines = [...super.render(width)];
     if (this.controller.getModels().length === 0) {
       const hint = truncateToWidth(
         getSettingsListTheme().hint(HINTS.emptyModelEntries),

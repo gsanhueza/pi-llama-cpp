@@ -101,7 +101,8 @@ export class OverridesView extends View {
    * Shows the "(a) add server" hint when the servers list is empty.
    */
   override render(width: number): string[] {
-    const lines = super.render(width);
+    // Copy: super may return the submenu's cached render output (pi-tui >= 1.6.0).
+    const lines = [...super.render(width)];
     if (this.options.servers.length === 0) {
       const hint = truncateToWidth(
         getSettingsListTheme().hint(HINTS.emptyOverrides),

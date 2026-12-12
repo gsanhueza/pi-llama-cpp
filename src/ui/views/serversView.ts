@@ -199,13 +199,14 @@ export class ServersView extends View implements ServersViewHandle {
    * Delegates to the active dialog if open, otherwise renders the list.
    * Shows the "(a) add server" hint when the list is empty.
    */
-  override render(width: number): string[] {
+  override render(width: number): readonly string[] {
     // Delegate to active dialog if one is open
     const dialog = this.controller.getActiveDialog();
     if (dialog) {
       return dialog.render(width);
     }
-    const lines = super.render(width);
+    // Copy: super may return the submenu's cached render output (pi-tui >= 1.6.0).
+    const lines = [...super.render(width)];
     // Replace the generic hint when there are no servers
     if (this.controller.options.servers.length === 0) {
       const hint = truncateToWidth(
