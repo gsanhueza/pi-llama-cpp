@@ -339,6 +339,30 @@ describe("Server pollModelStatus (via loadModel)", () => {
       "Model loading failed: m",
     );
   });
+
+  it("should throw immediately when the model reports FAILED during load", async () => {
+    const server = createRpcServer();
+    server.getModelStatus = vi
+      .fn()
+      .mockResolvedValueOnce(Status.UNLOADED) // triggers the load path
+      .mockResolvedValue(Status.FAILED); // polling sees the terminal state
+    server.loadModel = Server.prototype.loadModel;
+    await expect(server.loadModel("m")).rejects.toThrow(
+      "Model loading failed: m",
+    );
+  });
+
+  it("should throw immediately when the model reports FAILED during unload", async () => {
+    const server = createRpcServer();
+    server.getModelStatus = vi
+      .fn()
+      .mockResolvedValueOnce(Status.LOADED) // pre-check passes
+      .mockResolvedValue(Status.FAILED); // polling sees the terminal state
+    server.unloadModel = Server.prototype.unloadModel;
+    await expect(server.unloadModel("m")).rejects.toThrow(
+      "Model unloading failed: m",
+    );
+  });
 });
 
 describe("Server unloadModel", () => {

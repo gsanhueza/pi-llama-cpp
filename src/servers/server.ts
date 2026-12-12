@@ -343,7 +343,9 @@ export abstract class Server {
    *
    * @param modelId — The model ID to poll.
    * @param expected — The expected status to wait for.
-   * @throws When the model fails to reach the expected status within the timeout.
+   * @throws When the model fails to reach the expected status within the
+   *   timeout, or reports `FAILED` (terminal — polling on would mask it
+   *   with a timeout error).
    */
   protected async pollModelStatus(
     modelId: string,
@@ -360,6 +362,13 @@ export abstract class Server {
 
       if (expected === Status.LOADED && current === Status.UNLOADED) {
         throw new Error(`Model loading failed: ${modelId}`);
+      }
+
+      // FAILED is terminal — keep polling would mask it with a timeout error.
+      if (current === Status.FAILED) {
+        throw new Error(
+          `Model ${expected === Status.LOADED ? "loading" : "unloading"} failed: ${modelId}`,
+        );
       }
 
       if (this.now() - startTime > timeout) {
