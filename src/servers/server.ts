@@ -41,16 +41,22 @@ export abstract class Server {
   }
 
   /**
-   * Base URL of the OpenAI-compatible API: {@link baseUrl} joined with
-   * {@link ENDPOINT_PREFIX}. Idempotent — a baseUrl that already ends with
-   * the prefix is returned untouched, so proxied setups exposing the API
-   * under a /v1 path don't double up.
+   * Joins a base URL with {@link ENDPOINT_PREFIX}. Idempotent — a baseUrl
+   * that already ends with the prefix is returned untouched, so proxied
+   * setups exposing the API under a /v1 path don't double up.
    */
-  get apiBaseUrl(): string {
-    const { baseUrl } = this.options;
+  static joinEndpointPrefix(baseUrl: string): string {
     return baseUrl.endsWith(ENDPOINT_PREFIX)
       ? baseUrl
       : `${baseUrl}${ENDPOINT_PREFIX}`;
+  }
+
+  /**
+   * Base URL of the OpenAI-compatible API: {@link baseUrl} joined with
+   * {@link ENDPOINT_PREFIX}. Idempotent — see {@link joinEndpointPrefix}.
+   */
+  get apiBaseUrl(): string {
+    return Server.joinEndpointPrefix(this.options.baseUrl);
   }
 
   /**

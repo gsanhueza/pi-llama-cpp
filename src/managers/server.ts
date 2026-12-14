@@ -2,7 +2,7 @@ import type {
   ExtensionAPI,
   ProviderModelConfig,
 } from "@earendil-works/pi-coding-agent";
-import { ENDPOINT_PREFIX, API_TYPE, PROVIDER_NAME } from "../constants";
+import { API_TYPE, PROVIDER_NAME } from "../constants";
 import { ServerStatus } from "../enums/serverStatus";
 import type { ServerOptions } from "../interfaces/server";
 import type { SortBy } from "../interfaces/sortBy";
@@ -15,7 +15,7 @@ import {
 } from "../ui/notifyMessages";
 import { ServerFactory } from "../servers/serverFactory";
 import type { SettingsService } from "../settings/settings";
-import type { Server } from "../servers/server";
+import { Server } from "../servers/server";
 import { ServerIds } from "../utils/serverIds";
 
 /** Model-list comparator: negative if a sorts first, positive if b does. */
@@ -173,7 +173,7 @@ export class ServerManager {
       name: options.customName
         ? `${PROVIDER_NAME} (${options.customName})`
         : `${PROVIDER_NAME} (${baseUrl})`,
-      baseUrl: `${baseUrl}${ENDPOINT_PREFIX}`,
+      baseUrl: Server.joinEndpointPrefix(baseUrl),
       api: API_TYPE,
       apiKey: this.settings.resolveApiKey(providerId),
       models: [],
