@@ -1,6 +1,7 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { RushMenu } from "../../../src/managers/menus/rush";
 import { CompletionTracker } from "../../../src/managers/completionTracker";
+import { API_KEY_PLACEHOLDER } from "../../../src/constants";
 import { makeSettingsStub } from "../../mocks/settings";
 import { createMockCtx } from "../../mocks/context";
 import { ApiClient } from "../../../src/api/client";
@@ -108,6 +109,39 @@ describe("RushMenu", () => {
     );
 
     vi.restoreAllMocks();
+  });
+
+  it("falls back to the URL-derived ID when the custom-ID key is the placeholder", async () => {
+    tracker.set({
+      modelId: "model-a",
+      serverUrl: "http://localhost:9931",
+      completionId: "comp-123",
+      providerId: "mybox",
+    });
+    const resolveApiKey = vi
+      .fn<(id: string) => string>()
+      .mockImplementation((id: string) =>
+        id === "mybox" ? API_KEY_PLACEHOLDER : "sk-real",
+      );
+    settings = makeSettingsStub({ resolveApiKey });
+
+    const fetchMock = vi.fn().mockResolvedValue({
+      status: 200,
+      text: () => Promise.resolve(""),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const menu = new RushMenu(settings, tracker);
+    await menu.show(ctx);
+
+    expect(resolveApiKey).toHaveBeenCalledWith("mybox");
+    expect(resolveApiKey).toHaveBeenCalledWith(
+      "llama-server=http://localhost:9931",
+    );
+    const [, init] = fetchMock.mock.calls[0];
+    expect(init.headers).toMatchObject({ Authorization: "Bearer sk-real" });
+
+    vi.unstubAllGlobals();
   });
 
   it("sends the tracked server headers with the control request", async () => {
