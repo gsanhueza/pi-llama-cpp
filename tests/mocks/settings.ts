@@ -1,6 +1,7 @@
 import { vi } from "vitest";
 import { API_KEY_PLACEHOLDER, THINKING_BUDGETS } from "../../src/constants";
 import { AutoloadOnMessageSettingsItem } from "../../src/settings/items/autoloadOnMessage";
+import { FallbackContextSizeSettingsItem } from "../../src/settings/items/fallbackContextSize";
 import { PollingIntervalSettingsItem } from "../../src/settings/items/pollingInterval";
 import { PollingTimeoutSettingsItem } from "../../src/settings/items/pollingTimeout";
 import { ReactToModelSelectSettingsItem } from "../../src/settings/items/reactToModelSelect";
@@ -75,5 +76,8 @@ export const makeResolverStub = (
     resolveApiKey: vi.fn(() => API_KEY_PLACEHOLDER),
     resolveHeaders: vi.fn(() => ({})),
     resolveEnableSSE: vi.fn(async () => true),
+    resolveFallbackContextSize: vi.fn(
+      async () => FallbackContextSizeSettingsItem.defaultValue,
+    ),
     ...overrides,
   }) as ServerSettingsResolver;

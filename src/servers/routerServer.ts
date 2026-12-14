@@ -1,4 +1,3 @@
-import { FALLBACK_CTX } from "../constants";
 import { Mode } from "../enums/mode";
 import { Status } from "../enums/status";
 import { LlamaCppServer } from "./llamaCppServer";
@@ -130,9 +129,12 @@ export class RouterServer extends LlamaCppServer {
     if ((await this.getModelStatus(modelId)) === Status.LOADED) {
       try {
         const { data } = await this.fetchModels();
-        return data.find((m) => m.id === modelId)?.meta?.n_ctx ?? FALLBACK_CTX;
+        return (
+          data.find((m) => m.id === modelId)?.meta?.n_ctx ??
+          (await this.fallbackCtx())
+        );
       } catch {
-        return FALLBACK_CTX;
+        return this.fallbackCtx();
       }
     }
 
@@ -140,7 +142,7 @@ export class RouterServer extends LlamaCppServer {
       const { data } = await this.fetchModels();
       const model = data.find((m) => m.id === modelId);
       const args = model?.status?.args;
-      if (!args) return FALLBACK_CTX;
+      if (!args) return this.fallbackCtx();
 
       const ctxIdx = args.indexOf("--ctx-size");
       if (ctxIdx !== -1 && args.length > ctxIdx + 1) {
@@ -154,9 +156,9 @@ export class RouterServer extends LlamaCppServer {
         if (!isNaN(parsed)) return parsed;
       }
 
-      return FALLBACK_CTX;
+      return this.fallbackCtx();
     } catch {
-      return FALLBACK_CTX;
+      return this.fallbackCtx();
     }
   }
 }

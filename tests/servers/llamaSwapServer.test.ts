@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { FALLBACK_CTX } from "../../src/constants";
+import { FallbackContextSizeSettingsItem } from "../../src/settings/items/fallbackContextSize";
+
+const FALLBACK_CTX = FallbackContextSizeSettingsItem.defaultValue;
 import { Status } from "../../src/enums/status";
 import { Model } from "../../src/models/model";
 import { LlamaSwapServer } from "../../src/servers/llamaSwapServer";
@@ -27,6 +29,7 @@ const createServer = (overrides = {}) => {
         resolveApiKey: vi.fn(() => "test-key"),
         resolveHeaders: vi.fn(() => ({})),
         resolveEnableSSE: vi.fn(async () => true),
+        resolveFallbackContextSize: vi.fn(async () => 128000),
       },
       { baseUrl: "http://127.0.0.1:9931", ...overrides },
       apiClient,

@@ -1,4 +1,4 @@
-import { FALLBACK_CTX, THINKING_LEVELS } from "../constants";
+import { THINKING_LEVELS } from "../constants";
 import { RequestPolicy } from "../api/client";
 import { Mode } from "../enums/mode";
 import { Status } from "../enums/status";
@@ -91,9 +91,9 @@ export class LlamaSwapServer extends Server {
       const { data } = await this.fetchModels();
       const model = data.find((m) => m.id === modelId);
 
-      return model?.meta?.n_ctx ?? FALLBACK_CTX;
+      return model?.meta?.n_ctx ?? (await this.fallbackCtx());
     } catch {
-      return FALLBACK_CTX;
+      return this.fallbackCtx();
     }
   }
 

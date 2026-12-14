@@ -1,6 +1,7 @@
 import type { SettingsItem } from "./base";
 import { AutoloadOnMessageSettingsItem } from "./items/autoloadOnMessage";
 import { EnableSSESettingsItem } from "./items/enableSse";
+import { FallbackContextSizeSettingsItem } from "./items/fallbackContextSize";
 import { PollingIntervalSettingsItem } from "./items/pollingInterval";
 import { PollingTimeoutSettingsItem } from "./items/pollingTimeout";
 import { ReactToModelSelectSettingsItem } from "./items/reactToModelSelect";
@@ -23,4 +24,5 @@ export const SETTINGS_ITEMS: Record<string, SettingsItem<unknown>> = {
   showServerUrls: new ShowServerUrlsSettingsItem(),
   showServerModes: new ShowServerModesSettingsItem(),
   enableSSE: new EnableSSESettingsItem(),
+  fallbackContextSize: new FallbackContextSizeSettingsItem(),
 };

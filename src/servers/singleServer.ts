@@ -1,4 +1,3 @@
-import { FALLBACK_CTX } from "../constants";
 import { Mode } from "../enums/mode";
 import { LlamaCppServer } from "./llamaCppServer";
 
@@ -34,9 +33,12 @@ export class SingleServer extends LlamaCppServer {
 
     try {
       const { data } = await this.fetchModels();
-      return data.find((m) => m.id === modelId)?.meta?.n_ctx ?? FALLBACK_CTX;
+      return (
+        data.find((m) => m.id === modelId)?.meta?.n_ctx ??
+        (await this.fallbackCtx())
+      );
     } catch {
-      return FALLBACK_CTX;
+      return this.fallbackCtx();
     }
   }
 }

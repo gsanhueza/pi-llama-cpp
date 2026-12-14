@@ -215,6 +215,7 @@ describe("CommandManager", () => {
         "showServerUrls",
         "showServerModes",
         "enableSSE",
+        "fallbackContextSize",
       ]);
       // Booleans are displayed as on/off
       expect(SETTINGS_ITEMS["reactToModelSelect"].values).toEqual([

@@ -7,6 +7,7 @@ import {
   PROVIDER_PREFIX,
   THINKING_BUDGETS,
 } from "../../src/constants";
+import { FallbackContextSizeSettingsItem } from "../../src/settings/items/fallbackContextSize";
 import { PollingIntervalSettingsItem } from "../../src/settings/items/pollingInterval";
 import { PollingTimeoutSettingsItem } from "../../src/settings/items/pollingTimeout";
 import { ServerTimeoutSettingsItem } from "../../src/settings/items/serverTimeout";
@@ -1579,5 +1580,52 @@ describe("parseUrls edge cases", () => {
 
     const result = await manager.resolveUrls();
     expect(result).toEqual(["http://good:9931", "http://also-good:8080"]);
+  });
+});
+
+describe("resolveFallbackContextSize", () => {
+  const mockGetAgentDir = vi.mocked(getAgentDir);
+  const mockGetProjectSettings = vi.mocked(
+    mockSettingsManager.getProjectSettings,
+  );
+  const mockGetGlobalSettings = vi.mocked(
+    mockSettingsManager.getGlobalSettings,
+  );
+
+  afterEach(() => {});
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockGetAgentDir.mockReturnValue("/fake/agent/dir");
+    mockGetProjectSettings.mockReturnValue({});
+    mockGetGlobalSettings.mockReturnValue({});
+    manager = SettingsService.create();
+  });
+
+  it("should return the default when not configured", async () => {
+    expect(await manager.resolveFallbackContextSize()).toBe(
+      FallbackContextSizeSettingsItem.defaultValue,
+    );
+  });
+
+  it("should return the configured value", async () => {
+    mockGetProjectSettings.mockReturnValue({
+      llamaSettings: { fallbackContextSize: 256000 },
+    });
+    manager = SettingsService.create();
+
+    expect(await manager.resolveFallbackContextSize()).toBe(256000);
+  });
+
+  it("should prefer the project value over the global one", async () => {
+    mockGetGlobalSettings.mockReturnValue({
+      llamaSettings: { fallbackContextSize: 32000 },
+    });
+    mockGetProjectSettings.mockReturnValue({
+      llamaSettings: { fallbackContextSize: 64000 },
+    });
+    manager = SettingsService.create();
+
+    expect(await manager.resolveFallbackContextSize()).toBe(64000);
   });
 });

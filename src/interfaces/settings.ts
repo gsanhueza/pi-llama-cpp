@@ -34,7 +34,7 @@ export interface ModelOverride {
   /**
    * Override the model's context size (in tokens), replacing the value
    * autodetected from the server. When absent or `0`, falls back to
-   * detection (then `FALLBACK_CTX`).
+   * detection (then the fallback context size setting).
    */
   contextSize?: number;
   /**
@@ -210,4 +210,11 @@ export interface LlamaSettings {
    * @default false
    */
   showServerModes?: boolean;
+  /**
+   * Fallback context size (in tokens) used when the server doesn't report
+   * one (`meta.n_ctx` missing or unreachable). Applied after the per-model
+   * `contextSize` override and server detection.
+   * @default 128000
+   */
+  fallbackContextSize?: number;
 }

@@ -98,7 +98,7 @@ Use this for servers similar to [ik_llama.cpp](https://github.com/ikawrakow/ik_l
 Use this when pointing at a running [llama-swap](https://github.com/mostlygeek/llama-swap) instance instead of a raw llama.cpp server. The extension auto-detects this mode via the `src` field in the server props response.
 
 - **Setup:** `llama-swap -config path/to/llama-swap.yaml --listen <host>:<port> ...`
-- **Context size:** Reads `meta.n_ctx` from the llama-swap server via `/v1/models`. Falls back to the override or the default (128,000 tokens) for peer models, since llama-swap does not expose peer model metadata. Add a `contextSize` override if you need a specific value.
+- **Context size:** Reads `meta.n_ctx` from the llama-swap server via `/v1/models`. Falls back to the override or `fallbackContextSize` for peer models, since llama-swap does not expose peer model metadata. Add a `contextSize` override if you need a specific value.
 - **Features:** Load/unload for local models, switch for peer models
 - **`/models unload`:** Unloads all local models; peer models are skipped
 - **Peer models:** Remote models from other llama-swap instances or bare llama.cpp servers. They show with a 🟣 (unmanaged) status and only support **Switch** (no load/unload), since llama-swap does not manage their lifecycle and does not expose a way to control it.
@@ -110,7 +110,7 @@ Use this when pointing at a running [llama-swap](https://github.com/mostlygeek/l
 Fallback for servers the extension can't classify — anything that answers `/v1/models` but doesn't expose llama.cpp's `/props` endpoints (e.g. other OpenAI-compatible gateways or proxies). Auto-detected when `/props` is missing, unparseable, or carries no recognizable llama.cpp/llama-swap shape.
 
 - **Setup:** Point the extension at the server — no llama.cpp flags required
-- **Context size:** Reads `meta.n_ctx` from `/v1/models` when available, otherwise the override or the default
+- **Context size:** Reads `meta.n_ctx` from `/v1/models` when available, otherwise the override or `fallbackContextSize`
 - **Features:** Switch only — the model lifecycle is unknown, so every model shows a 🟣 (unmanaged) status and load/unload are never attempted
 - **Capabilities / thinking levels:** Read from `/v1/models` when available; thinking levels fall back to all options
 
@@ -169,7 +169,8 @@ Add this to your `.pi/settings.json` (project) or `~/.pi/agent/settings.json` (g
     "serverTimeout": 1000,
     "showServerUrls": true,
     "showServerModes": false,
-    "enableSSE": true
+    "enableSSE": true,
+    "fallbackContextSize": 128000
   }
 }
 ```
@@ -225,17 +226,18 @@ removing the last entry clears the filter entirely (all models shown again).
 
 #### Settings Options
 
-| Option               | Type    | Default | Description                                                   |
-| -------------------- | ------- | ------- | ------------------------------------------------------------- |
-| `reactToModelSelect` | boolean | `true`  | Load the model when you switch via Pi's model picker.         |
-| `autoloadOnMessage`  | boolean | `true`  | Automatically load an unloaded model before sending a message |
-| `sortBy`             | string  | `"asc"` | Sort order for models (see below)                             |
-| `pollingInterval`    | number  | `500`   | Time (ms) between status checks during model load/unload      |
-| `pollingTimeout`     | number  | `60000` | Max time (ms) to wait for model loading before giving up      |
-| `serverTimeout`      | number  | `1000`  | Timeout (ms) for server health checks and SSE probes          |
-| `showServerUrls`     | boolean | `true`  | Show `[Server: <url>]` suffix in the /models model list       |
-| `showServerModes`    | boolean | `false` | Show the server type, e.g. `(router)`, after the URL          |
-| `enableSSE`          | boolean | `true`  | Use SSE for model loading progress (falls back to polling)    |
+| Option                | Type    | Default  | Description                                                   |
+| --------------------- | ------- | -------- | ------------------------------------------------------------- |
+| `reactToModelSelect`  | boolean | `true`   | Load the model when you switch via Pi's model picker.         |
+| `autoloadOnMessage`   | boolean | `true`   | Automatically load an unloaded model before sending a message |
+| `sortBy`              | string  | `"asc"`  | Sort order for models (see below)                             |
+| `pollingInterval`     | number  | `500`    | Time (ms) between status checks during model load/unload      |
+| `pollingTimeout`      | number  | `60000`  | Max time (ms) to wait for model loading before giving up      |
+| `serverTimeout`       | number  | `1000`   | Timeout (ms) for server health checks and SSE probes          |
+| `showServerUrls`      | boolean | `true`   | Show `[Server: <url>]` suffix in the /models model list       |
+| `showServerModes`     | boolean | `false`  | Show the server type, e.g. `(router)`, after the URL          |
+| `enableSSE`           | boolean | `true`   | Use SSE for model loading progress (falls back to polling)    |
+| `fallbackContextSize` | number  | `128000` | Context (tokens) used when the server doesn't report one      |
 
 > **Note:** `serverTimeout` controls individual HTTP request timeouts (health checks, SSE probe). `pollingTimeout` controls the total wait time for a model to finish loading. Increase `serverTimeout` for slow/high-latency servers, and `pollingTimeout` for large models or slow hardware.
 

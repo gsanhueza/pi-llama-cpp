@@ -533,6 +533,7 @@ describe("Server pollModelStatus timeout", () => {
         resolveApiKey: vi.fn(() => "test-key"),
         resolveHeaders: vi.fn(() => ({})),
         resolveEnableSSE: vi.fn(async () => true),
+        resolveFallbackContextSize: vi.fn(async () => 128000),
       },
     });
     server.getModelStatus = vi.fn().mockResolvedValue(Status.LOADING); // never matches

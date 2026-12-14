@@ -41,6 +41,10 @@ export interface ServerSettingsResolver {
    * Resolves whether SSE is enabled for model loading.
    */
   resolveEnableSSE(): Promise<boolean>;
+  /**
+   * Fallback context size (tokens) when the server doesn't report one.
+   */
+  resolveFallbackContextSize(): Promise<number>;
 }
 
 /**

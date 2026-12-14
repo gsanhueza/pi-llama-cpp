@@ -37,11 +37,6 @@ export const LLAMA_SERVER_URL = "http://127.0.0.1:9931";
 export const ENDPOINT_PREFIX = "/v1";
 
 /**
- * The default context if the server didn't expose it
- */
-export const FALLBACK_CTX = 128000;
-
-/**
  * Reasoning effort levels understood by llama.cpp's chat templates, in order.
  * Serves as the full fallback set when a server can't narrow the levels for
  * a specific model.

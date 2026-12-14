@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { FALLBACK_CTX } from "../../src/constants";
+import { FallbackContextSizeSettingsItem } from "../../src/settings/items/fallbackContextSize";
+
+const FALLBACK_CTX = FallbackContextSizeSettingsItem.defaultValue;
 import { GenericServer } from "../../src/servers/genericServer";
 import { Mode } from "../../src/enums/mode";
 import { Status } from "../../src/enums/status";
@@ -16,22 +18,23 @@ beforeEach(() => {
   mockRpc.mockReset();
 });
 
-const createServer = (overrides = {}) => {
+const createResolver = (overrides = {}) => ({
+  resolveServerTimeout: vi.fn(async () => 5000),
+  resolvePollingInterval: vi.fn(async () => 500),
+  resolvePollingTimeout: vi.fn(async () => 30000),
+  resolveApiKey: vi.fn(() => "test-key"),
+  resolveHeaders: vi.fn(() => ({})),
+  resolveEnableSSE: vi.fn(async () => true),
+  resolveFallbackContextSize: vi.fn(async () => 128000),
+  ...overrides,
+});
+
+const createServer = (resolverOverrides = {}) => {
   const apiClient = createMockApiClient("http://127.0.0.1:9931", mockFetch);
-  return Object.assign(
-    new GenericServer(
-      {
-        resolveServerTimeout: vi.fn(async () => 5000),
-        resolvePollingInterval: vi.fn(async () => 500),
-        resolvePollingTimeout: vi.fn(async () => 30000),
-        resolveApiKey: vi.fn(() => "test-key"),
-        resolveHeaders: vi.fn(() => ({})),
-        resolveEnableSSE: vi.fn(async () => true),
-      },
-      { baseUrl: "http://127.0.0.1:9931", ...overrides },
-      apiClient,
-    ),
-    overrides,
+  return new GenericServer(
+    createResolver(resolverOverrides),
+    { baseUrl: "http://127.0.0.1:9931" },
+    apiClient,
   );
 };
 
@@ -108,9 +111,14 @@ describe("GenericServer", () => {
     });
 
     it("should use override capabilities when set", async () => {
-      const server = createServer({
-        overrides: { m: { capabilities: ["text", "image"] } },
-      });
+      const server = new GenericServer(
+        createResolver(),
+        {
+          baseUrl: "http://127.0.0.1:9931",
+          overrides: { m: { capabilities: ["text", "image"] } },
+        },
+        createMockApiClient("http://127.0.0.1:9931", mockFetch),
+      );
       expect(await server.getCapabilities("m")).toEqual(["text", "image"]);
     });
   });
@@ -155,10 +163,24 @@ describe("GenericServer", () => {
       expect(await server.getContextSize("m")).toBe(FALLBACK_CTX);
     });
 
-    it("should use override when set", async () => {
+    it("should return the configured fallback context size", async () => {
+      mockRpc.mockRejectedValueOnce(new Error("network"));
+
       const server = createServer({
-        overrides: { m: { contextSize: 65536 } },
+        resolveFallbackContextSize: vi.fn(async () => 256000),
       });
+      expect(await server.getContextSize("m")).toBe(256000);
+    });
+
+    it("should use override when set", async () => {
+      const server = new GenericServer(
+        createResolver(),
+        {
+          baseUrl: "http://127.0.0.1:9931",
+          overrides: { m: { contextSize: 65536 } },
+        },
+        createMockApiClient("http://127.0.0.1:9931", mockFetch),
+      );
       expect(await server.getContextSize("m")).toBe(65536);
     });
   });

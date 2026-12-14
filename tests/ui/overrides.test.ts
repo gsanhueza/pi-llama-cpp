@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { FALLBACK_CTX } from "../../src/constants";
+import { FallbackContextSizeSettingsItem } from "../../src/settings/items/fallbackContextSize";
+
+const FALLBACK_CTX = FallbackContextSizeSettingsItem.defaultValue;
 import type { ModelOverride } from "../../src/interfaces/settings";
 import { Model } from "../../src/models/model";
 import { Server } from "../../src/servers/server";

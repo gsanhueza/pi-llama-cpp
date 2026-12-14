@@ -100,6 +100,16 @@ export abstract class Server {
   }
 
   /**
+   * Resolves the configured fallback context size (per-model overrides and
+   * server detection always take precedence over this value).
+   *
+   * @returns The fallback context size in tokens.
+   */
+  protected async fallbackCtx(): Promise<number> {
+    return this.resolver.resolveFallbackContextSize();
+  }
+
+  /**
    * Fetches models from the server and populates {@link models}.
    */
   async initialize(): Promise<void> {

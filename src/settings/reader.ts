@@ -8,6 +8,7 @@ import {
 } from "../constants";
 import { warnUser } from "../ui/notifyMessages";
 import { AutoloadOnMessageSettingsItem } from "./items/autoloadOnMessage";
+import { FallbackContextSizeSettingsItem } from "./items/fallbackContextSize";
 import { PollingIntervalSettingsItem } from "./items/pollingInterval";
 import { PollingTimeoutSettingsItem } from "./items/pollingTimeout";
 import { ReactToModelSelectSettingsItem } from "./items/reactToModelSelect";
@@ -300,5 +301,12 @@ export class SettingsReader implements ServerSettingsResolver {
 
   async resolveEnableSSE(): Promise<boolean> {
     return (await this.getLlamaSettings()).enableSSE ?? true;
+  }
+
+  async resolveFallbackContextSize(): Promise<number> {
+    return (
+      (await this.getLlamaSettings()).fallbackContextSize ??
+      FallbackContextSizeSettingsItem.defaultValue
+    );
   }
 }

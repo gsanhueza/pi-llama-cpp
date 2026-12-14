@@ -33,6 +33,13 @@ export const SERVER_PRESETS = [500, 1000, 2000, 5000, 10000];
 /** Presets (ms) for `pollingInterval` */
 export const POLLING_INTERVAL_PRESETS = [250, 500, 1000, 2000];
 
+/**
+ * Presets (tokens) for `fallbackContextSize`. Decimal multiples of 1000
+ * (not powers of two) so a configured value is never mistaken for one
+ * reported by a model.
+ */
+export const CTX_PRESETS = [32000, 64000, 128000, 256000, 512000, 1000000];
+
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
 /**

@@ -163,6 +163,10 @@ export class SettingsService {
     return this.reader.resolveEnableSSE();
   }
 
+  async resolveFallbackContextSize(): Promise<number> {
+    return this.reader.resolveFallbackContextSize();
+  }
+
   /**
    * Persists multiple llamaSettings fields to settings and reloads.
    */

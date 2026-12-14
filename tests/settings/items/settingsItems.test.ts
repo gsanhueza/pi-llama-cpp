@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { AutoloadOnMessageSettingsItem } from "../../../src/settings/items/autoloadOnMessage";
 import { EnableSSESettingsItem } from "../../../src/settings/items/enableSse";
+import { FallbackContextSizeSettingsItem } from "../../../src/settings/items/fallbackContextSize";
 import { PollingIntervalSettingsItem } from "../../../src/settings/items/pollingInterval";
 import { PollingTimeoutSettingsItem } from "../../../src/settings/items/pollingTimeout";
 import { ReactToModelSelectSettingsItem } from "../../../src/settings/items/reactToModelSelect";
@@ -290,5 +291,46 @@ describe("SortBySettingsItem", () => {
     const result = item.setConfig({}, "Random");
     expect(result.valid).toBe(false);
     expect(result.errors).toHaveLength(1);
+  });
+});
+
+// ─── FallbackContextSize ────────────────────────────────────────────────────
+
+describe("FallbackContextSizeSettingsItem", () => {
+  const item = new FallbackContextSizeSettingsItem();
+
+  it("formats configured values as plain integers", () => {
+    expect(item.format({ fallbackContextSize: 128000 })).toBe("128000");
+    expect(item.format({ fallbackContextSize: 1000000 })).toBe("1000000");
+    expect(item.format({ fallbackContextSize: 0 })).toBe("0");
+  });
+
+  it("formats missing value as default", () => {
+    expect(item.format({})).toBe("128000");
+  });
+
+  it("accepts preset values", () => {
+    expect(item.setConfig({}, "128000")).toEqual({
+      valid: true,
+      config: { fallbackContextSize: 128000 },
+    });
+    expect(item.setConfig({}, "1000000")).toEqual({
+      valid: true,
+      config: { fallbackContextSize: 1000000 },
+    });
+  });
+
+  it("accepts arbitrary non-negative integers and zero", () => {
+    expect(item.setConfig({}, "250000")).toEqual({
+      valid: true,
+      config: { fallbackContextSize: 250000 },
+    });
+    expect(item.setConfig({}, "0").valid).toBe(true);
+  });
+
+  it("rejects negatives and non-numbers", () => {
+    expect(item.setConfig({}, "-1").valid).toBe(false);
+    expect(item.setConfig({}, "abc").valid).toBe(false);
+    expect(item.setConfig({}, "").valid).toBe(false);
   });
 });

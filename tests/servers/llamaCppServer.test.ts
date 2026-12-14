@@ -33,6 +33,7 @@ const createServer = (overrides = {}) => {
         resolveApiKey: vi.fn(() => "test-key"),
         resolveHeaders: vi.fn(() => ({})),
         resolveEnableSSE: vi.fn(async () => true),
+        resolveFallbackContextSize: vi.fn(async () => 128000),
       },
       { baseUrl: "http://127.0.0.1:9931", ...overrides },
       apiClient,

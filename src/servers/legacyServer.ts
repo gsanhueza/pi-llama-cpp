@@ -1,4 +1,3 @@
-import { FALLBACK_CTX } from "../constants";
 import { Mode } from "../enums/mode";
 import { LlamaCppServer } from "./llamaCppServer";
 
@@ -67,16 +66,16 @@ export class LegacyServer extends LlamaCppServer {
     try {
       const props = await this.fetchModelProps(modelId);
       const { data } = await this.fetchModels();
-      if (data.length === 0) return FALLBACK_CTX;
+      if (data.length === 0) return this.fallbackCtx();
       const { n_ctx } = props as unknown as { n_ctx: number };
       const [{ max_model_len }] = data as unknown as {
         max_model_len: number;
       }[];
       const contextSize = max_model_len === 0 ? n_ctx : max_model_len;
 
-      return contextSize ?? FALLBACK_CTX;
+      return contextSize ?? (await this.fallbackCtx());
     } catch {
-      return FALLBACK_CTX;
+      return this.fallbackCtx();
     }
   }
 }
