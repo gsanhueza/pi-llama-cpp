@@ -416,6 +416,71 @@ describe("LlamaSwapServer", () => {
     });
   });
 
+  describe("isReasoning", () => {
+    it("should return false when metadata declares supports_reasoning: false", () => {
+      mockRpc.mockResolvedValue({
+        data: [
+          {
+            id: "test-model",
+            meta: { llamaswap: { type: "model", supports_reasoning: false } },
+          },
+        ],
+      });
+
+      const server = createServer();
+      server.models.push(
+        new Model(
+          {
+            id: "test-model",
+            meta: { llamaswap: { type: "model", supports_reasoning: false } },
+          } as any,
+          server,
+        ),
+      );
+
+      expect(server.isReasoning("test-model")).toBe(false);
+    });
+
+    it("should return true when metadata declares supports_reasoning: true", () => {
+      const server = createServer();
+      server.models.push(
+        new Model(
+          {
+            id: "test-model",
+            meta: { llamaswap: { type: "model", supports_reasoning: true } },
+          } as any,
+          server,
+        ),
+      );
+
+      expect(server.isReasoning("test-model")).toBe(true);
+    });
+
+    it("should default to true when metadata is absent", () => {
+      const server = createServer();
+      server.models.push(new Model({ id: "test-model" } as any, server));
+
+      expect(server.isReasoning("test-model")).toBe(true);
+    });
+
+    it("should prefer the override over metadata", () => {
+      const server = createServer({
+        overrides: { "test-model": { reasoning: false } },
+      });
+      server.models.push(
+        new Model(
+          {
+            id: "test-model",
+            meta: { llamaswap: { type: "model", supports_reasoning: true } },
+          } as any,
+          server,
+        ),
+      );
+
+      expect(server.isReasoning("test-model")).toBe(false);
+    });
+  });
+
   describe("loadModel", () => {
     it("should skip for peer models", async () => {
       mockRpc.mockResolvedValueOnce({

@@ -193,6 +193,21 @@ export class LlamaSwapServer extends Server {
   }
 
   /**
+   * Resolves whether a model reasons: the override when present, else
+   * llama-swap's `supports_reasoning` metadata, defaulting to true.
+   *
+   * @param modelId — The model ID.
+   * @returns True if the model reasons.
+   */
+  override isReasoning(modelId: string): boolean {
+    const overridden = this.findOverrideForModel(modelId)?.reasoning;
+    if (overridden !== undefined) return overridden;
+
+    const model = this.models.find((m) => m.id === modelId);
+    return model?.data.meta?.llamaswap?.supports_reasoning ?? true;
+  }
+
+  /**
    * Resolves the display name for llama-swap models — the override when
    * present, else nested llamaswap aliases, standard aliases, model ID.
    *

@@ -102,6 +102,8 @@ Use this when pointing at a running [llama-swap](https://github.com/mostlygeek/l
 - **Features:** Load/unload for local models, switch for peer models
 - **`/models unload`:** Unloads all local models; peer models are skipped
 - **Peer models:** Remote models from other llama-swap instances or bare llama.cpp servers. They show with a 🟣 (unmanaged) status and only support **Switch** (no load/unload), since llama-swap does not manage their lifecycle and does not expose a way to control it.
+- **Thinking levels:** Reads `reasoning_effort_levels` from the model's `metadata` block in llama-swap's `config.yaml` (forwarded as `meta.llamaswap.reasoning_effort_levels` in `/v1/models`). Declared levels are mapped to Pi's thinking levels; absent or empty means all levels are offered. Reading it never triggers a model load.
+- **Reasoning flag:** Reads `supports_reasoning` from the same metadata block to decide whether the model reasons (defaults to `true`). When `false`, Pi hides the thinking controls and the extension strips thinking from requests. The `reasoning` override still wins when set.
 
 ### Generic mode
 
@@ -717,7 +719,7 @@ Each model exposed to Pi includes the following defaults.
 
 - **`contextWindow`** — detected from llama-server (see [Server Modes](#server-modes))
 - **`maxTokens`** — dynamically set to the model's context window (detected from llama-server)
-- **`reasoning`** — `true` by default (llama.cpp's `/v1/models` endpoint does not expose it)
+- **`reasoning`** — `true` by default; llama-swap's `meta.llamaswap.supports_reasoning` is honored when present (see [Llama-swap mode](#llama-swap-mode))
 - **`cost`** — all zero by default
 - **`compat`** — OpenAI-compatible provider compatibility settings
 
