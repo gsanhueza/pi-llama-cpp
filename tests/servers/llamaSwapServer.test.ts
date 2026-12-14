@@ -282,6 +282,70 @@ describe("LlamaSwapServer", () => {
     });
   });
 
+  describe("getThinkingLevelMap", () => {
+    it("should map supported levels from meta.llamaswap.reasoning_effort_levels", async () => {
+      mockRpc.mockResolvedValueOnce({
+        data: [
+          {
+            id: "test-model",
+            meta: {
+              llamaswap: {
+                type: "model",
+                reasoning_effort_levels: ["none", "low", "medium", "xhigh"],
+              },
+            },
+          },
+        ],
+      });
+
+      const server = createServer();
+      const map = await server.getThinkingLevelMap("test-model");
+
+      expect(map).toEqual({
+        minimal: null,
+        low: "low",
+        medium: "medium",
+        high: null,
+        xhigh: "xhigh",
+        max: null,
+      });
+    });
+
+    it("should return the default map when reasoning_effort_levels is missing (older llama-swap)", async () => {
+      mockRpc.mockResolvedValueOnce({
+        data: [{ id: "test-model" }],
+      });
+
+      const server = createServer();
+      const map = await server.getThinkingLevelMap("test-model");
+
+      expect(map).toEqual({
+        minimal: "minimal",
+        low: "low",
+        medium: "medium",
+        high: "high",
+        xhigh: "xhigh",
+        max: "max",
+      });
+    });
+
+    it("should return the default map on fetch error", async () => {
+      mockRpc.mockRejectedValueOnce(new Error("network error"));
+
+      const server = createServer();
+      const map = await server.getThinkingLevelMap("test-model");
+
+      expect(map).toEqual({
+        minimal: "minimal",
+        low: "low",
+        medium: "medium",
+        high: "high",
+        xhigh: "xhigh",
+        max: "max",
+      });
+    });
+  });
+
   describe("getModelName", () => {
     it("should use llamaswap nested aliases", () => {
       const server = createServer();

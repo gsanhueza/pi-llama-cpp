@@ -72,5 +72,6 @@ interface MetaProperty {
   llamaswap?: {
     aliases: string[];
     type: string;
+    reasoning_effort_levels?: string[];
   };
 }

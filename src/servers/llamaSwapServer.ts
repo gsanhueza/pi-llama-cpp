@@ -1,4 +1,4 @@
-import { FALLBACK_CTX } from "../constants";
+import { FALLBACK_CTX, THINKING_LEVELS } from "../constants";
 import { RequestPolicy } from "../api/client";
 import { Mode } from "../enums/mode";
 import { Status } from "../enums/status";
@@ -162,17 +162,34 @@ export class LlamaSwapServer extends Server {
   }
 
   /**
-   * llama-swap's /props endpoint triggers model loads as a side effect,
-   * and it does not provide reasoning_effort_levels in chat_template_caps.
-   * Return the static fallback to avoid probing every model at boot.
+   * Resolves thinking levels from /v1/models meta.llamaswap metadata
+   * (declared per-model in llama-swap's config.yaml). Reading the listing
+   * never triggers model loads — unlike /props, which is why llama-swap
+   * resolves levels from config instead of chat_template_caps. Models on
+   * older llama-swap versions simply omit the field and fall back to the
+   * default map.
    *
-   * @param _modelId — Ignored.
-   * @returns The default thinking level map.
+   * @param modelId — The model ID.
+   * @returns The thinking level map, as supported by the model.
    */
-  override getThinkingLevelMap(
-    _modelId: string,
+  override async getThinkingLevelMap(
+    modelId: string,
   ): Promise<Record<string, string | null>> {
-    return Promise.resolve(this.defaultThinkingLevelMap());
+    try {
+      const { data } = await this.fetchModels();
+      const model = data?.find((m) => m.id === modelId);
+      const levels = model?.meta?.llamaswap?.reasoning_effort_levels;
+
+      if (Array.isArray(levels) && levels.length > 0) {
+        return Object.fromEntries(
+          THINKING_LEVELS.map((l) => [l, levels.includes(l) ? l : null]),
+        );
+      }
+    } catch {
+      // Fall through to the default map.
+    }
+
+    return this.defaultThinkingLevelMap();
   }
 
   /**
