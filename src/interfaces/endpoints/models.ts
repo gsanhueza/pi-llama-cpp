@@ -73,5 +73,8 @@ interface MetaProperty {
     aliases: string[];
     type: string;
     reasoning_effort_levels?: string[];
+    reasoning_effort_default?: string;
+    supports_reasoning?: boolean;
+    supports_enable_thinking?: boolean;
   };
 }
