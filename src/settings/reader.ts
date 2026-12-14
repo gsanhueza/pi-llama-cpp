@@ -82,14 +82,25 @@ export class SettingsReader implements ServerSettingsResolver {
    * Resolves the server URLs to use (env > servers > legacy > default).
    */
   async resolveUrls(): Promise<string[]> {
-    let response = this.resolveEnvUrls();
-    if (response.length > 0) return response;
+    return this.resolveUrlsFrom(await this.getMergedSettings());
+  }
 
-    response = await this.resolveServerUrls();
-    if (response.length > 0) return response;
+  /**
+   * URL resolution (env > servers > legacy > default) from one already-read
+   * merged snapshot, so a scan never re-reads settings per step.
+   */
+  private resolveUrlsFrom(merged: Record<string, any>): string[] {
+    const envUrls = this.resolveEnvUrls();
+    if (envUrls.length > 0) return envUrls;
 
-    response = await this.resolveLegacyUrls();
-    if (response.length > 0) return response;
+    const { servers = [] } = (merged[SETTINGS_KEY] ?? {}) as LlamaSettings;
+    const serverUrls = servers.map((s) => this.parseUrls(s.url)).flat();
+    if (serverUrls.length > 0) return serverUrls;
+
+    const legacyUrls = merged.llamaServerUrl
+      ? this.parseUrls(merged.llamaServerUrl)
+      : [];
+    if (legacyUrls.length > 0) return legacyUrls;
 
     return [LLAMA_SERVER_URL];
   }
@@ -98,17 +109,6 @@ export class SettingsReader implements ServerSettingsResolver {
     const raw = process.env.LLAMA_SERVER_URL;
     if (!raw) return [];
     return this.parseUrls(raw);
-  }
-
-  private async resolveServerUrls(): Promise<string[]> {
-    const { servers = [] } = await this.getLlamaSettings();
-    return servers.map((s) => this.parseUrls(s.url)).flat();
-  }
-
-  private async resolveLegacyUrls(): Promise<string[]> {
-    const { llamaServerUrl = null } = await this.getMergedSettings();
-    if (!llamaServerUrl) return [];
-    return this.parseUrls(llamaServerUrl);
   }
 
   private parseUrls(raw: string): string[] {
@@ -143,23 +143,28 @@ export class SettingsReader implements ServerSettingsResolver {
 
   /**
    * Resolves the raw server configurations for building `Server` instances.
+   * Reads the merged settings exactly once: URLs, configs and overrides all
+   * derive from the same snapshot (one `reload()` per scan, not per URL).
    */
   async resolveServerConfigs(): Promise<ServerOptions[]> {
-    const urls = await this.resolveUrls();
-    const serverConfigs = (await this.getLlamaSettings()).servers ?? [];
+    const merged = await this.getMergedSettings();
+    const llamaSettings = (merged[SETTINGS_KEY] ?? {}) as LlamaSettings;
+    const urls = this.resolveUrlsFrom(merged);
+    const serverConfigs = llamaSettings.servers ?? [];
 
     const configs: ServerOptions[] = [];
     for (const url of urls) {
       const config = serverConfigs.find(
-        (s) => ServerUrl.normalize(s.url) === url,
+        // URLs are normalized by `resolveUrlsFrom()`; settings entries are
+        // raw, so normalize both sides to match (e.g. trailing slashes)
+        (s: { url: string }) => ServerUrl.normalize(s.url) === url,
       );
-      const overrides = await this.resolveServerOverrides(url);
       configs.push({
         baseUrl: url,
         customId: config?.id,
         customName: config?.name,
         headers: config?.headers,
-        overrides,
+        overrides: config?.overrides ?? {},
         models: config?.models,
       });
     }
