@@ -458,6 +458,24 @@ describe("resolveServerConfigs", () => {
     expect(result[0].customId).toBe("my-server");
   });
 
+  it("should read settings once per scan regardless of server count", async () => {
+    mockGetProjectSettings.mockReturnValue({
+      llamaSettings: {
+        servers: [
+          { url: "http://one:9090", id: "one" },
+          { url: "http://two:9090", id: "two" },
+          { url: "http://three:9090", id: "three" },
+        ],
+      },
+    });
+    const mockReload = vi.mocked(mockSettingsManager.reload);
+
+    const result = await manager.resolveServerConfigs();
+
+    expect(result).toHaveLength(3);
+    expect(mockReload).toHaveBeenCalledTimes(1);
+  });
+
   it("should fall back to resolveUrls when servers is empty", async () => {
     process.env.LLAMA_SERVER_URL = "http://env-server:9090";
 
