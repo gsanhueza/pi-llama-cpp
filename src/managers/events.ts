@@ -343,6 +343,7 @@ export class EventManager {
     const sse = server?.sse;
     const hasSSE = sse && (await sse.probeSSE());
     let heartbeat: ReturnType<typeof setInterval> | null = null;
+    let interval: number;
     // Set once this load is stopped (session switch proceeding): kills the
     // feedback loop and makes the post-load continuation a no-op. The HTTP
     // load itself still completes — llama-server ends up loaded; the new
@@ -364,7 +365,6 @@ export class EventManager {
     // event — percentages take over, so the two never interleave. Without
     // SSE it is the only feedback and runs for the whole load.
     const startedAt = Date.now();
-    const interval = await this.settings.resolvePollingInterval();
     const startHeartbeat = () => {
       stopHeartbeat();
       heartbeat = setInterval(() => {
@@ -378,40 +378,49 @@ export class EventManager {
       heartbeat = null;
     };
     cleanups.add(stopHeartbeat);
-    startHeartbeat();
-    ctx.ui.notify(loadingModelPolling(model.name, 0), "info");
 
-    if (hasSSE) {
-      const unsubscribe = sse.subscribeToProgress(
-        model.id,
-        (percentage, stage) => {
-          if (stopped) return;
-          stopHeartbeat();
-          ctx.ui.notify(
-            loadingModelProgress(model.name, percentage, stage),
-            "info",
-          );
-        },
-      );
-      cleanups.add(unsubscribe);
-    }
-
-    // Execute the loading process
-    const loadPromise = (async () => {
-      await model.load();
-
-      if (stopped) return;
-      ctx.ui.notify(modelReady(model.name), "info");
-
-      // Switch the loaded model in Pi's registry
-      const { serverId } = model;
-      const piModel = ctx.modelRegistry.find(serverId, model.id);
-      if (piModel) await pi.setModel(piModel);
-    })();
-
+    // Everything from here on can throw — notably the first ctx.ui.notify on
+    // a ctx gone stale (session switched mid-setup, after stopInflightLoads
+    // already ran, so `stop` can't have fired). The finally below must always
+    // run: an un-cleaned guard nags every later switch with "Switch anyway?"
+    // and the heartbeat interval leaks.
     try {
+      interval = await this.settings.resolvePollingInterval();
+      startHeartbeat();
+      ctx.ui.notify(loadingModelPolling(model.name, 0), "info");
+
+      if (hasSSE) {
+        const unsubscribe = sse.subscribeToProgress(
+          model.id,
+          (percentage, stage) => {
+            if (stopped) return;
+            stopHeartbeat();
+            ctx.ui.notify(
+              loadingModelProgress(model.name, percentage, stage),
+              "info",
+            );
+          },
+        );
+        cleanups.add(unsubscribe);
+      }
+
+      // Execute the loading process
+      const loadPromise = (async () => {
+        await model.load();
+
+        if (stopped) return;
+        ctx.ui.notify(modelReady(model.name), "info");
+
+        // Switch the loaded model in Pi's registry
+        const { serverId } = model;
+        const piModel = ctx.modelRegistry.find(serverId, model.id);
+        if (piModel) await pi.setModel(piModel);
+      })();
+
       await loadPromise;
     } catch (err) {
+      // A stale ctx (session switched) always arrives with stopped=true, so
+      // this notify never runs on the stale path.
       if (!stopped) ctx.ui.notify(errorMessage(err), "error");
     } finally {
       // Clean up directly: stop() flips `stopped`, which only the session
