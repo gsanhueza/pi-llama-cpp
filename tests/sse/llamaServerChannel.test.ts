@@ -121,6 +121,58 @@ describe("LlamaServerChannel subscribeToStatus", () => {
     vi.useRealTimers();
   });
 
+  it("should reject all concurrent waits when the connection fails", async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi
+      .fn()
+      .mockRejectedValue(new Error("network error")) as typeof globalThis.fetch;
+
+    const channel = createChannel(5000, 1000, fetchMock);
+    // Attach expectations before the rejections fire (fake timers advance
+    // in place — an unattached rejection surfaces as unhandled).
+    const e1 = expect(channel.subscribeToStatus("model-a")).rejects.toThrow(
+      "SSE connection failed for model: model-a",
+    );
+    const e2 = expect(channel.subscribeToStatus("model-b")).rejects.toThrow(
+      "SSE connection failed for model: model-b",
+    );
+
+    // Let the connection attempt start and fail
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(1000);
+
+    // Before the fix, only the last subscribeToStatus got the
+    // connect-failed rejection — model-a ran to its timeout instead.
+    await e1;
+    await e2;
+
+    channel.disconnect();
+    vi.useRealTimers();
+  });
+
+  it("should reject pending waits immediately on disconnect", async () => {
+    vi.useFakeTimers();
+    // Never-resolving fetch: no events ever arrive
+    const fetchMock = vi.fn(
+      async () => new Promise<Response>(() => {}),
+    ) as typeof globalThis.fetch;
+
+    const channel = createChannel(5000, 1000, fetchMock);
+    const expectation = expect(
+      channel.subscribeToStatus("test-model"),
+    ).rejects.toThrow("SSE disconnected");
+    await vi.advanceTimersByTimeAsync(0);
+
+    // Before the fix, disconnect() left the wait pending until its timer.
+    // Advance only 1 s of the 5 s timeout: the rejection must come from
+    // disconnect(), not the timeout.
+    channel.disconnect();
+    await vi.advanceTimersByTimeAsync(1000);
+    await expectation;
+
+    vi.useRealTimers();
+  });
+
   it("should reject when resolvePollingTimeout throws, not hang forever", async () => {
     const apiClient = createMockApiClient("http://127.0.0.1:9931");
     const channel = new LlamaServerChannel(

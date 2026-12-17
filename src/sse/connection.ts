@@ -16,7 +16,7 @@ export class SSEConnection {
   private abortController: AbortController | null = null;
   private disposed: boolean = false;
   private connected: boolean = false;
-  private _onConnectFailed: (() => void) | null = null;
+  private connectFailedCbs = new Set<() => void>();
   private _hasReceivedEvents: boolean = false;
 
   constructor(
@@ -40,7 +40,7 @@ export class SSEConnection {
   ): void {
     if (this.connected) return;
     this.disposed = false;
-    this._onConnectFailed = null;
+    this.connectFailedCbs.clear();
     this._hasReceivedEvents = false;
 
     let abortController: AbortController | null = this.abortController;
@@ -86,13 +86,16 @@ export class SSEConnection {
   }
 
   /**
-   * Sets a callback to be called when the connection fails before
-   * any event is received.
+   * Registers a connect-failure callback. Multiple concurrent subscribers
+   * are supported (two models loading on one server both need rejection on
+   * connection failure).
    *
-   * @param callback - Called once when connection fails
+   * @param callback - Called when connection fails before any event
+   * @returns An unsubscribe function removing this callback
    */
-  setOnConnectFailed(callback: () => void): void {
-    this._onConnectFailed = callback;
+  setOnConnectFailed(callback: () => void): () => void {
+    this.connectFailedCbs.add(callback);
+    return () => this.connectFailedCbs.delete(callback);
   }
 
   /**
@@ -155,8 +158,8 @@ export class SSEConnection {
   }
 
   private notifyConnectFailed(): void {
-    if (!this._hasReceivedEvents && this._onConnectFailed) {
-      this._onConnectFailed();
+    if (!this._hasReceivedEvents) {
+      for (const cb of this.connectFailedCbs) cb();
     }
   }
 }

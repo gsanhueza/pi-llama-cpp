@@ -22,6 +22,8 @@ export class LlamaServerChannel {
   private connection: SSEConnection | null = null;
   private modelCallbacks: Map<string, SSECallback[]> = new Map();
   private sseSupported: boolean | null = null;
+  /** Settle functions of live `subscribeToStatus` waits, for `disconnect()`. */
+  private pendingSettles = new Set<(reason: Error) => void>();
 
   constructor(
     private readonly baseUrl: string,
@@ -189,37 +191,56 @@ export class LlamaServerChannel {
     // leave it pending forever (an async executor swallows rejections).
     const pollingTimeout = await this.resolver.resolvePollingTimeout();
     return new Promise<StatusChangeData>((resolve, reject) => {
+      let settled = false;
+      // Single exit path: clears the timer, unsubscribes the SSE callback
+      // and removes the connect-failed callback exactly once.
+      const settle = (fn: () => void) => {
+        if (settled) return;
+        settled = true;
+        this.pendingSettles.delete(settleFn);
+        clearTimeout(timeout);
+        cleanup();
+        offConnectFailed();
+        fn();
+      };
+      const settleFn = (reason: Error) => settle(() => reject(reason));
+
       const timeout = setTimeout(
-        () => reject(new Error(`SSE status timeout for model: ${modelId}`)),
+        () => settleFn(new Error(`SSE status timeout for model: ${modelId}`)),
         pollingTimeout,
       );
       const cleanup = this.subscribeToSSE(modelId, (event: SSEEvent) => {
         if (event.event === SSEEventType.status_change && event.data) {
           const data = event.data as unknown as StatusChangeData;
           if (["loaded", "unloaded", "failed"].includes(data.status)) {
-            clearTimeout(timeout);
-            cleanup();
-            resolve(data);
+            settle(() => resolve(data));
           }
         }
       });
 
-      // Reject immediately if the connection fails before any event is received.
-      // Known limit: setOnConnectFailed holds one global callback on the shared
-      // connection — with two concurrent subscribeToStatus calls only the last
-      // one gets the rejection. Upgrade to a per-model set if that ever matters.
-      this.connection?.setOnConnectFailed(() => {
-        clearTimeout(timeout);
-        cleanup();
-        reject(new Error(`SSE connection failed for model: ${modelId}`));
-      });
+      // Reject immediately if the connection fails before any event is
+      // received. Per-wait callback on the shared connection — concurrent
+      // waits each get their own rejection.
+      const offConnectFailed =
+        this.connection?.setOnConnectFailed(() => {
+          settleFn(new Error(`SSE connection failed for model: ${modelId}`));
+        }) ?? ((): (() => void) => () => {})();
+
+      this.pendingSettles.add(settleFn);
     });
   }
 
   /**
    * Disconnects the SSE connection and cleans up all subscriptions.
+   * Pending `subscribeToStatus` waits reject immediately instead of
+   * hanging until their timers fire.
    */
   disconnect(): void {
+    const settles = [...this.pendingSettles];
+    this.pendingSettles.clear();
+    for (const settle of settles) {
+      settle(new Error("SSE disconnected"));
+    }
     this.modelCallbacks.clear();
     if (this.connection) {
       this.connection.disconnect();
