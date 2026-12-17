@@ -111,13 +111,13 @@ describe("ServerItemBuilder models row", () => {
   );
 
   it("should append a models row after the registry fields", () => {
-    const row = builder.buildRow(makeServer(), 0, vi.fn(), "🟢", vi.fn());
+    const row = builder.buildRow(makeServer(), 0, vi.fn(), "🟢");
     const submenu = row.submenu as (cv: string, done: () => void) => unknown;
     void submenu("", () => {});
   });
 
   it("should summarize an unset filter as all models", () => {
-    const row = builder.buildRow(makeServer(), 0, vi.fn(), "🟢", vi.fn());
+    const row = builder.buildRow(makeServer(), 0, vi.fn(), "🟢");
     const submenu = row.submenu as (cv: string, done: () => void) => unknown;
     // The row drill-down returns a SettingsList containing the models row;
     // the summary logic is exercised through the current value below.
@@ -141,7 +141,6 @@ describe("modelsSummary", () => {
       0,
       vi.fn(),
       "🟢",
-      vi.fn(),
     );
     // The models row lives inside the drill-down submenu; summary logic is
     // covered indirectly here via builder construction (no throw) and the

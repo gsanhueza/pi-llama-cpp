@@ -56,7 +56,6 @@ export class ServerItemBuilder extends ItemBuilder<LlamaServer, ServerField> {
     index: number,
     onChange: (field: string, value: string) => void,
     healthEmoji: string,
-    onSubmenuChange: () => void,
   ): SettingItem {
     return {
       id: `server-${index}`,
@@ -123,14 +122,12 @@ export class ServerItemBuilder extends ItemBuilder<LlamaServer, ServerField> {
           },
         } satisfies SettingItem);
 
-        onSubmenuChange();
         fieldList = new SettingsList(
           items,
           Math.min(items.length + 2, 15),
           getSettingsListTheme(),
           () => {},
           () => {
-            onSubmenuChange();
             done();
           },
         );

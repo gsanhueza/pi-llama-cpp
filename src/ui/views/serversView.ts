@@ -123,7 +123,6 @@ export class ServersView extends View implements ServersViewHandle {
           i,
           (field, value) => this.handleFieldChange(field, value),
           probes[i],
-          () => this.controller.trackSubmenu(),
         ),
     );
 

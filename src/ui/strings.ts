@@ -186,8 +186,6 @@ export const HINTS = {
     "Enter: edit fields · (a) add override · (d) delete · Esc back",
   /** Hint line when the servers list is empty (no rows → no description) */
   emptyServers: "  (a) add server · Esc done",
-  /** Hint line when the override entry list is empty */
-  emptyOverrideEntries: "  (a) add override · Esc back",
   /** Hint line when the overrides list is empty (no servers) */
   emptyOverrides:
     "  Use '/models servers' to add a server and customize overrides · Esc done",

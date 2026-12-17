@@ -20,14 +20,7 @@ describe("ServerItemBuilder", () => {
 
     it("returns a SettingItem with server url label", () => {
       const onChange = vi.fn();
-      const onSubmenuChange = vi.fn();
-      const result = builder.buildRow(
-        mockServer,
-        0,
-        onChange,
-        "✅",
-        onSubmenuChange,
-      );
+      const result = builder.buildRow(mockServer, 0, onChange, "✅");
 
       expect(result.id).toBe("server-0");
       expect(result.label).toContain("http://localhost:9931");
@@ -36,42 +29,21 @@ describe("ServerItemBuilder", () => {
 
     it("includes health emoji in label", () => {
       const onChange = vi.fn();
-      const onSubmenuChange = vi.fn();
-      const result = builder.buildRow(
-        mockServer,
-        0,
-        onChange,
-        "❌",
-        onSubmenuChange,
-      );
+      const result = builder.buildRow(mockServer, 0, onChange, "❌");
 
       expect(result.label).toContain("❌");
     });
 
     it("includes description hint", () => {
       const onChange = vi.fn();
-      const onSubmenuChange = vi.fn();
-      const result = builder.buildRow(
-        mockServer,
-        0,
-        onChange,
-        "✅",
-        onSubmenuChange,
-      );
+      const result = builder.buildRow(mockServer, 0, onChange, "✅");
 
       expect(result.description).toBeDefined();
     });
 
     it("includes the server's health suffix in currentValue", () => {
       const onChange = vi.fn();
-      const onSubmenuChange = vi.fn();
-      const result = builder.buildRow(
-        mockServer,
-        0,
-        onChange,
-        "✅",
-        onSubmenuChange,
-      );
+      const result = builder.buildRow(mockServer, 0, onChange, "✅");
 
       expect(result.currentValue).toContain("Test Server");
     });

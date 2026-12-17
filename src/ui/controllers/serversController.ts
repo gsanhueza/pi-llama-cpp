@@ -61,14 +61,6 @@ export class ServersController extends BaseListController {
   // -- public API (called by ServersView) -----------------------------------
 
   /**
-   * Called when a row's field submenu opens or closes.
-   * Currently a no-op — deferred rebuilds were removed with commitFieldChange.
-   */
-  trackSubmenu(): void {
-    // no-op — rebuilds happen synchronously after persistence
-  }
-
-  /**
    * Handles input delegation. Returns true if handled (add/delete/cancel).
    */
   delegateInput(data: string): boolean {

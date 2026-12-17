@@ -59,7 +59,4 @@ export interface ServersViewOptions extends BaseViewOptions {
 /**
  * Options for the OverridesView and its drill-down submenus.
  */
-export interface OverridesViewOptions extends BaseViewOptions {
-  /** Called after a successful add/edit/delete */
-  onChanged: () => void;
-}
+export interface OverridesViewOptions extends BaseViewOptions {}

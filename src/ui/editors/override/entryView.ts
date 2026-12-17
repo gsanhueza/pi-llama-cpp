@@ -46,10 +46,6 @@ export class OverrideEntryView extends View {
     this.done();
   }
 
-  onChanged(): void {
-    // No-op at top level — the parent (OverridesView) handles this
-  }
-
   async buildSettingsList(): Promise<SettingsList> {
     return this.buildSettingsListSync();
   }

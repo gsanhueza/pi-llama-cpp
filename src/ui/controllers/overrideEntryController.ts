@@ -16,8 +16,6 @@ export interface OverrideEntryViewHandle {
   readonly tui: TUI;
   /** Callback when the user closes the editor. */
   onClose(): void;
-  /** Callback when the server list changes. */
-  onChanged(): void;
   /** Whether the view is currently focused. */
   readonly isFocused: boolean;
   /** Build the SettingsList for the current entries. */
@@ -94,17 +92,6 @@ export class OverrideEntryController extends BaseListController {
     });
   }
 
-  /**
-   * Appends a new server to the list, persists, and rebuilds.
-   * @param server — The new server to add.
-   */
-  async saveNewServer(server: LlamaServer): Promise<void> {
-    const next = [...this.options.servers, server];
-    const ok = await this.persistSnapshot(next);
-    if (!ok) return;
-    void this.rebuildList(next.length - 1);
-  }
-
   // -- private: CRUD -------------------------------------------------------
 
   /**
@@ -116,7 +103,6 @@ export class OverrideEntryController extends BaseListController {
     const ok = await this.persistSnapshot(next);
     if (!ok) return;
     void this.rebuildList(idx);
-    this.view.onChanged();
     this.requestRender();
   }
 
@@ -178,7 +164,6 @@ export class OverrideEntryController extends BaseListController {
     await this.persistSnapshot(next).then((ok) => {
       if (!ok) return;
       void this.rebuildList(this.entries().length - 1);
-      this.view.onChanged();
       this.requestRender();
     });
   }

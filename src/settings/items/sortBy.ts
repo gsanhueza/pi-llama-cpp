@@ -3,7 +3,7 @@ import type { SortBy } from "../../interfaces/sortBy";
 import { SettingsItem, type ValidationResult } from "../base";
 import { invertLabels, SORT_BY_LABELS } from "../options";
 
-export class SortBySettingsItem extends SettingsItem<SortBy> {
+export class SortBySettingsItem extends SettingsItem {
   readonly id = "sortBy";
   readonly label = "Sort models by";
   readonly description = "Order of models in /models (next open)";

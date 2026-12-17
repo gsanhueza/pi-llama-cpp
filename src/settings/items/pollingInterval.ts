@@ -2,7 +2,7 @@ import type { LlamaSettings } from "../../interfaces/settings";
 import { SettingsItem, type ValidationResult } from "../base";
 import { formatMs, parseMs, POLLING_INTERVAL_PRESETS } from "../options";
 
-export class PollingIntervalSettingsItem extends SettingsItem<number> {
+export class PollingIntervalSettingsItem extends SettingsItem {
   readonly id = "pollingInterval";
   readonly label = "Polling interval";
   readonly description = "Time between status checks during load/unload";

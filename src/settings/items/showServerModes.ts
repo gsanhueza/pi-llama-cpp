@@ -1,7 +1,7 @@
 import type { LlamaSettings } from "../../interfaces/settings";
 import { SettingsItem, type ValidationResult } from "../base";
 
-export class ShowServerModesSettingsItem extends SettingsItem<boolean> {
+export class ShowServerModesSettingsItem extends SettingsItem {
   readonly id = "showServerModes";
   readonly label = "Show server modes";
   readonly description = "Show the server type, e.g. (router), next to URLs";

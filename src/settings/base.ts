@@ -21,8 +21,7 @@ export interface ValidationResult {
  * - `setConfig(config, value)` — validates and returns partial config
  * - `defaultValue` — static getter returning the default value (defined in each subclass)
  */
-export abstract class SettingsItem<T = unknown> {
-  /** @internal */ protected _type!: T;
+export abstract class SettingsItem {
   abstract readonly id: keyof LlamaSettings & string;
   abstract readonly label: string;
   abstract readonly description: string;

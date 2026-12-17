@@ -2,7 +2,7 @@ import type { LlamaSettings } from "../../interfaces/settings";
 import { SettingsItem, type ValidationResult } from "../base";
 import { formatMs, parseMs, SERVER_PRESETS } from "../options";
 
-export class ServerTimeoutSettingsItem extends SettingsItem<number> {
+export class ServerTimeoutSettingsItem extends SettingsItem {
   readonly id = "serverTimeout";
   readonly label = "Server timeout";
   readonly description = "Health check / SSE probe timeout (next model load)";

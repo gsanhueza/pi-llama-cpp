@@ -2,7 +2,7 @@ import type { LlamaSettings } from "../../interfaces/settings";
 import { SettingsItem, type ValidationResult } from "../base";
 import { formatMs, parseMs, POLLING_PRESETS } from "../options";
 
-export class PollingTimeoutSettingsItem extends SettingsItem<number> {
+export class PollingTimeoutSettingsItem extends SettingsItem {
   readonly id = "pollingTimeout";
   readonly label = "Polling timeout";
   readonly description = "Max model-load wait (next model load)";

@@ -6,7 +6,7 @@ import { CTX_PRESETS } from "../options";
  * Fallback context size for models whose context the server doesn't report.
  * Applied after per-model overrides and server detection.
  */
-export class FallbackContextSizeSettingsItem extends SettingsItem<number> {
+export class FallbackContextSizeSettingsItem extends SettingsItem {
   readonly id = "fallbackContextSize";
   readonly label = "Fallback context";
   readonly description =

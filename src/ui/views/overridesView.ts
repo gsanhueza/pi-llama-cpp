@@ -50,7 +50,6 @@ export class OverridesView extends View {
           settings,
           done: () => done(undefined),
           onError: (message) => ui.notify(message, "error"),
-          onChanged: () => {},
         }),
     );
   }

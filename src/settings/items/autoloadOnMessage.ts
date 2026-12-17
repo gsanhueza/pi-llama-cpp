@@ -1,7 +1,7 @@
 import type { LlamaSettings } from "../../interfaces/settings";
 import { SettingsItem, type ValidationResult } from "../base";
 
-export class AutoloadOnMessageSettingsItem extends SettingsItem<boolean> {
+export class AutoloadOnMessageSettingsItem extends SettingsItem {
   readonly id = "autoloadOnMessage";
   readonly label = "Autoload on message";
   readonly description =

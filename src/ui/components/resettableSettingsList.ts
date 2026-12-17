@@ -1,4 +1,4 @@
-import type { Component, TUI } from "@earendil-works/pi-tui";
+import type { TUI } from "@earendil-works/pi-tui";
 import {
   SettingsList,
   truncateToWidth,
@@ -7,36 +7,13 @@ import {
 } from "@earendil-works/pi-tui";
 
 /**
- * Optional row-action hooks for a {@link ResettableSettingsList}.
- *
- * When provided, the list intercepts the corresponding keys on the main
- * list (never while a submenu or modal is open) and invokes the hook.
- */
-export interface SettingsListActions {
-  /**
-   * Invoked when `a` is pressed on the main list.
-   *
-   * @returns Nothing.
-   */
-  onAdd?: () => void;
-  /**
-   * Invoked when `d` is pressed on the main list.
-   *
-   * @param itemId The id of the selected item.
-   * @returns Nothing.
-   */
-  onDelete?: (itemId: string) => void;
-}
-
-/**
  * SettingsList with an `r` shortcut ("return to default" for the selected
- * row) and optional add/remove action hooks.
+ * row).
  *
  * What a reset means (drop an override key, restore a built-in default, …)
- * is decided by the `onReset` callback; likewise add/remove semantics live
- * in the optional {@link SettingsListActions} hooks. The base class ignores
+ * is decided by the `onReset` callback. The base class ignores
  * unrecognized keys and delegates all input to the active submenu when one
- * is open, so these shortcuts only trigger on the main list: nested lists
+ * is open, so the shortcut only triggers on the main list: nested lists
  * (which handle their own keys) and text inputs (which need the letters)
  * are never affected.
  */
@@ -45,8 +22,6 @@ export class ResettableSettingsList extends SettingsList {
   private readonly hintTheme: SettingsListTheme;
   /** TUI instance for post-action re-renders. */
   private readonly tui: TUI;
-  /** Optional add/remove hooks. */
-  private readonly actions: SettingsListActions;
 
   /**
    * Creates the list.
@@ -58,7 +33,6 @@ export class ResettableSettingsList extends SettingsList {
    * @param onCancel Callback when the user cancels/closes the list.
    * @param onReset Callback when a setting is reset via `r`.
    * @param tui The TUI instance for re-renders.
-   * @param actions Optional add/remove hooks (`a`/`d` keys).
    */
   constructor(
     items: SettingItem[],
@@ -68,12 +42,10 @@ export class ResettableSettingsList extends SettingsList {
     onCancel: () => void,
     onReset: (id: string) => void,
     tui: TUI,
-    actions?: SettingsListActions,
   ) {
     super(items, maxVisible, theme, onChange, onCancel);
     this.hintTheme = theme;
     this.tui = tui;
-    this.actions = actions ?? {};
     this.onReset = onReset;
   }
 
@@ -81,8 +53,7 @@ export class ResettableSettingsList extends SettingsList {
   private onReset: (id: string) => void;
 
   /**
-   * Handles input, intercepting `r` (reset), `a` (add) and `d` (remove)
-   * when no submenu is open.
+   * Handles input, intercepting `r` (reset) when no submenu is open.
    *
    * @param data The input data string.
    */
@@ -92,19 +63,6 @@ export class ResettableSettingsList extends SettingsList {
       return;
     }
 
-    if (data === "a" && this.actions.onAdd) {
-      this.actions.onAdd();
-      this.tui.requestRender();
-      return;
-    }
-    if (data === "d" && this.actions.onDelete) {
-      const item = this.getSelectedItem();
-      if (item) {
-        this.actions.onDelete(item.id);
-        this.tui.requestRender();
-        return;
-      }
-    }
     if (data === "r") {
       const item = this.getSelectedItem();
       if (item) {
@@ -114,42 +72,6 @@ export class ResettableSettingsList extends SettingsList {
       }
     }
     super.handleInput(data);
-  }
-
-  /**
-   * Replaces the list items in place (the component instance held by the
-   * TUI stays the same). Selection is clamped to the new item count.
-   *
-   * @param items The new items to display.
-   */
-  setItems(items: SettingItem[]): void {
-    const internal = this.internals;
-    internal.items = items;
-    internal.filteredItems = items;
-    internal.selectedIndex = Math.min(
-      internal.selectedIndex,
-      Math.max(0, items.length - 1),
-    );
-  }
-
-  /**
-   * Shows a modal overlay component: while open it captures all input and
-   * replaces the list in rendering (same mechanics as a submenu).
-   *
-   * @param modal The component to display as a modal.
-   */
-  showModal(modal: Component): void {
-    this.internals.submenuComponent = modal;
-    this.internals.submenuItemIndex = null;
-    this.tui.requestRender();
-  }
-
-  /**
-   * Closes the modal overlay (if any).
-   */
-  closeModal(): void {
-    this.internals.submenuComponent = null;
-    this.internals.submenuItemIndex = null;
   }
 
   /**
@@ -164,14 +86,8 @@ export class ResettableSettingsList extends SettingsList {
     const last = lines[lines.length - 1];
     if (last === undefined) return lines;
 
-    // Empty list: advertise the add shortcut instead of the generic hint
-    if (this.actions.onAdd && this.internals.items.length === 0) {
-      lines[lines.length - 1] = truncateToWidth(
-        this.hintTheme.hint(
-          "  Press (a) to add a provider override · Esc to cancel",
-        ),
-        width,
-      );
+    // Empty list: the subclass views render their own empty-list hints
+    if (this.internals.items.length === 0) {
       return lines;
     }
 
@@ -179,8 +95,6 @@ export class ResettableSettingsList extends SettingsList {
     // renders it last whenever the list is non-empty)
     if (last.includes("Esc to cancel")) {
       const parts = ["Enter/Space to change"];
-      if (this.actions.onAdd) parts.push("a add");
-      if (this.actions.onDelete) parts.push("d remove");
       parts.push("r reset to default", "Esc to cancel");
       lines[lines.length - 1] = truncateToWidth(
         this.hintTheme.hint(`  ${parts.join(" · ")}`),
@@ -199,14 +113,14 @@ export class ResettableSettingsList extends SettingsList {
     items: SettingItem[];
     filteredItems: SettingItem[];
     selectedIndex: number;
-    submenuComponent: Component | null;
+    submenuComponent: unknown;
     submenuItemIndex: number | null;
   } {
     return this as unknown as {
       items: SettingItem[];
       filteredItems: SettingItem[];
       selectedIndex: number;
-      submenuComponent: Component | null;
+      submenuComponent: unknown;
       submenuItemIndex: number | null;
     };
   }

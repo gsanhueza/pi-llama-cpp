@@ -1,7 +1,7 @@
 import type { LlamaSettings } from "../../interfaces/settings";
 import { SettingsItem, type ValidationResult } from "../base";
 
-export class EnableSSESettingsItem extends SettingsItem<boolean> {
+export class EnableSSESettingsItem extends SettingsItem {
   readonly id = "enableSSE";
   readonly label = "Enable SSE";
   readonly description = "Use SSE to track model loading progress (next open)";
