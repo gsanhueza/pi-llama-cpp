@@ -77,49 +77,6 @@ describe("ModelsMenu.show - Switch action", () => {
 });
 
 describe("ModelsMenu.show - Load action", () => {
-  it("should call loadWithFeedback for LOAD action", async () => {
-    const mockModel = {
-      name: "test-model",
-      id: "test-model-id",
-      serverId: "test-provider",
-      serverUrl: "http://127.0.0.1:9931",
-      server: { mode: Mode.ROUTER },
-      getStatus: vi.fn().mockResolvedValue(Status.UNLOADED),
-      getInfo: vi.fn().mockResolvedValue("test info"),
-      getLabel: vi.fn().mockResolvedValue("test-model"),
-      unload: vi.fn().mockResolvedValue(undefined),
-    } as unknown as Model;
-    const mockPi = createMockPi();
-    const mockCtx = {
-      ui: {
-        notify: vi.fn(),
-        select: vi.fn(),
-      },
-      modelRegistry: {
-        find: vi.fn().mockReturnValue({ id: "pi-model-id" }),
-      },
-    } as never;
-
-    const selectModelSpy = vi
-      .spyOn(menu as any, "selectModel")
-      .mockResolvedValue(mockModel);
-    const selectActionSpy = vi
-      .spyOn(menu as any, "selectAction")
-      .mockResolvedValue(Action.LOAD);
-
-    vi.spyOn(mockServerManager, "getAllModels").mockResolvedValue([mockModel]);
-
-    await menu.show(mockCtx, mockPi);
-
-    expect(selectModelSpy).toHaveBeenCalled();
-    expect(selectActionSpy).toHaveBeenCalled();
-    expect(mockEventManager.loadWithFeedback).toHaveBeenCalledWith(
-      mockModel,
-      expect.any(Object),
-      mockPi,
-    );
-  });
-
   it("should call loadWithFeedback for RETRY action", async () => {
     const mockModel = {
       name: "retry-model",

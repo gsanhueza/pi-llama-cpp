@@ -93,8 +93,8 @@ export class ModelsMenu {
       return;
     }
 
-    // Actions: Load / Load & Switch / Retry
-    const loadActions = [Action.LOAD, Action.LOAD_AND_SWITCH, Action.RETRY];
+    // Actions: Load & Switch / Retry
+    const loadActions = [Action.LOAD_AND_SWITCH, Action.RETRY];
     if (loadActions.includes(action)) {
       // Load the model without blocking the UI (intentionally not awaiting it)
       this.eventManager.loadWithFeedback(model, ctx, pi);
@@ -223,7 +223,7 @@ export class ModelsMenu {
       [Status.SLEEPING]: supportsLifecycle
         ? [Action.SWITCH, Action.UNLOAD, Action.RELOAD, ...base]
         : [Action.SWITCH, ...base],
-      [Status.UNLOADED]: [Action.LOAD_AND_SWITCH, Action.LOAD, ...base],
+      [Status.UNLOADED]: [Action.LOAD_AND_SWITCH, ...base],
       [Status.UNMANAGED]: [Action.SWITCH, ...base],
     };
 
