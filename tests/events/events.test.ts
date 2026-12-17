@@ -392,9 +392,12 @@ describe("EventManager.onModelSelect", () => {
 
     await eventManager.onModelSelect(event, ctx, mockPi);
 
-    expect(ctx.ui.notify).toHaveBeenCalledWith(
-      "Loading model-a... (0s elapsed)",
-      "info",
+    // Fire-and-forget: the feedback loop starts asynchronously
+    await vi.waitFor(() =>
+      expect(ctx.ui.notify).toHaveBeenCalledWith(
+        "Loading model-a... (0s elapsed)",
+        "info",
+      ),
     );
   });
 
@@ -426,6 +429,32 @@ describe("EventManager.onModelSelect", () => {
     await eventManager.onModelSelect(event, ctx, mockPi);
 
     expect(ctx.ui.notify).not.toHaveBeenCalled();
+  });
+
+  it("should not block on the load (fire-and-forget)", async () => {
+    // A load that never finishes: onModelSelect must still resolve
+    const server = createMockServer({
+      models: [
+        createMockModel("model-a", {
+          load: vi.fn().mockReturnValue(new Promise(() => {})),
+        }),
+      ],
+    });
+    const eventManager = createEventManager(server);
+    const ctx = createMockCtx();
+
+    const event = createModelSelectEvent(server.providerId, "model-a");
+
+    await eventManager.onModelSelect(event, ctx, mockPi);
+
+    // The feedback loop started even though the load is still pending;
+    // onModelSelect itself already resolved (fire-and-forget)
+    await vi.waitFor(() =>
+      expect(ctx.ui.notify).toHaveBeenCalledWith(
+        "Loading model-a... (0s elapsed)",
+        "info",
+      ),
+    );
   });
 });
 
@@ -767,9 +796,11 @@ describe("EventManager with a live ServerManager", () => {
       selectCtx,
       mockPi,
     );
-    expect(selectCtx.ui.notify).toHaveBeenCalledWith(
-      "Loading model-b... (0s elapsed)",
-      "info",
+    await vi.waitFor(() =>
+      expect(selectCtx.ui.notify).toHaveBeenCalledWith(
+        "Loading model-b... (0s elapsed)",
+        "info",
+      ),
     );
   });
 });

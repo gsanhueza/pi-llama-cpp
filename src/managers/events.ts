@@ -56,7 +56,8 @@ export class EventManager {
       const model = models.find((m) => m.id === event.model.id);
       if (!model) continue;
 
-      await this.loadWithFeedback(model, ctx, pi);
+      // Fire-and-forget: Pi awaits model_select handlers
+      void this.loadWithFeedback(model, ctx, pi);
       return;
     }
   }
