@@ -33,13 +33,37 @@ let manager: SettingsService;
 // Hoisted mock instances
 const mockReadStoredCredential = vi.hoisted(() => vi.fn());
 
-const mockSettingsManager = vi.hoisted(() => ({
-  getProjectSettings: vi.fn(),
-  getGlobalSettings: vi.fn(),
-  getDefaultThinkingLevel: vi.fn(),
-  getThinkingBudgets: vi.fn(),
-  reload: vi.fn(),
-}));
+const mockSettingsManager = vi.hoisted(() => {
+  // Mirrors Pi's deepMergeObjects: nested objects merge recursively,
+  // everything else (arrays included) is replaced by the project value
+  const isMergeable = (v: unknown) =>
+    !!v && typeof v === "object" && !Array.isArray(v);
+  const m = {
+    getProjectSettings: vi.fn(),
+    getGlobalSettings: vi.fn(),
+    getSettings: vi.fn(() => {
+      const merge = (base: unknown, over: unknown): Record<string, unknown> => {
+        const b = (base ?? {}) as Record<string, unknown>;
+        const result = { ...b };
+        for (const [key, value] of Object.entries(
+          (over ?? {}) as Record<string, unknown>,
+        )) {
+          if (value === undefined) continue;
+          result[key] =
+            isMergeable(b[key]) && isMergeable(value)
+              ? merge(b[key], value)
+              : value;
+        }
+        return result;
+      };
+      return merge(m.getGlobalSettings(), m.getProjectSettings());
+    }),
+    getDefaultThinkingLevel: vi.fn(),
+    getThinkingBudgets: vi.fn(),
+    reload: vi.fn(),
+  };
+  return m;
+});
 
 // Mock getAgentDir, readStoredCredential, and SettingsManager before importing resolver
 vi.mock("@earendil-works/pi-coding-agent", () => ({
@@ -475,6 +499,26 @@ describe("resolveServerConfigs", () => {
 
     expect(result).toHaveLength(3);
     expect(mockReload).toHaveBeenCalledTimes(1);
+  });
+
+  it("should keep global servers when the project sets other keys", async () => {
+    mockGetGlobalSettings.mockReturnValue({
+      llamaSettings: {
+        servers: [{ url: "http://global:9090", id: "g" }],
+      },
+    });
+    mockGetProjectSettings.mockReturnValue({
+      llamaSettings: { sortBy: "desc", pollingTimeout: 5 },
+    });
+
+    const result = await manager.resolveServerConfigs();
+
+    expect(result).toHaveLength(1);
+    expect(result[0].baseUrl).toBe("http://global:9090");
+    expect(result[0].customId).toBe("g");
+    // Both scopes' keys survive the merge
+    expect(await manager.resolveSortBy()).toBe("desc");
+    expect(await manager.resolvePollingTimeout()).toBe(5);
   });
 
   it("should fall back to resolveUrls when servers is empty", async () => {

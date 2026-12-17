@@ -59,10 +59,9 @@ export class SettingsReader implements ServerSettingsResolver {
    */
   private async getMergedSettings(): Promise<Record<string, any>> {
     await this.settingsManager.reload();
-    return {
-      ...this.settingsManager.getGlobalSettings(),
-      ...this.settingsManager.getProjectSettings(),
-    } as Record<string, any>;
+    // `getSettings()` is Pi's deep-merged view; a manual spread would let a
+    // project's single scalar replace the whole global `llamaSettings` object
+    return this.settingsManager.getSettings() as Record<string, any>;
   }
 
   /**
