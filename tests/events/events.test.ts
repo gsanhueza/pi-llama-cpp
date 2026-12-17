@@ -1188,6 +1188,45 @@ describe("EventManager.reloadMultiple", () => {
     expect(updateSpy).toHaveBeenCalledTimes(1);
     expect(eventManager.inflightTracker.inflightModels.size).toBe(0);
   });
+
+  it("should notify when the post-reload re-scan rejects on a live ctx", async () => {
+    const model = createLoadableModel("model-a");
+    const server = createTestServer(defaultBaseUrl(), [model]);
+    const eventManager = createEventManager(server);
+    vi.spyOn(eventManager["serverManager"], "update").mockRejectedValueOnce(
+      new Error("scan exploded"),
+    );
+
+    const ctx = createBatchCtx();
+    await eventManager.reloadMultiple([model], ctx, mockPi);
+
+    expect(ctx.ui.notify).toHaveBeenCalledWith(
+      expect.stringContaining("scan exploded"),
+      "error",
+    );
+  });
+
+  it("should not crash when the re-scan rejects on a stale ctx", async () => {
+    const model = createLoadableModel("model-a");
+    const server = createTestServer(defaultBaseUrl(), [model]);
+    const eventManager = createEventManager(server);
+    vi.spyOn(eventManager["serverManager"], "update").mockRejectedValueOnce(
+      new Error("scan exploded"),
+    );
+
+    const ctx = createBatchCtx();
+    vi.spyOn(ctx.ui, "notify").mockImplementation(() => {
+      throw new Error("stale ctx");
+    });
+
+    await expect(
+      eventManager.reloadMultiple([model], ctx, mockPi),
+    ).resolves.toBeUndefined();
+    expect(ctx.ui.notify).toHaveBeenCalledWith(
+      expect.stringContaining("scan exploded"),
+      "error",
+    );
+  });
 });
 
 describe("EventManager.loadWithFeedback default path", () => {

@@ -314,8 +314,15 @@ export class EventManager {
     await Promise.allSettled(
       models.map((m) => this.reloadModel(m, ctx, pi, true)),
     );
-    // registerProvider throws on a stale runner too — swallow it.
-    this.serverManager.update(pi).catch(() => {});
+    // registerProvider throws on a stale runner too — surface real
+    // failures on a live ctx, swallow on a stale one.
+    this.serverManager.update(pi).catch((err) => {
+      try {
+        ctx.ui.notify(errorMessage(err), "error");
+      } catch {
+        /* stale ctx */
+      }
+    });
   }
 
   /**
