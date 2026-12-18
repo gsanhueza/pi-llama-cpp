@@ -44,8 +44,15 @@ describe("IntField", () => {
       expect(field.displayValue(entry)).toBe("8192");
     });
 
-    it("passes validate through (no built-in validation)", () => {
-      expect(field.validate("  128  ")).toBe("  128  ");
+    it("validates whole numbers (trimmed)", () => {
+      expect(field.validate("  128  ")).toBe("128");
+    });
+
+    it("rejects non-numeric and non-integer input", () => {
+      expect(field.validate("abc")).toBeNull();
+      expect(field.validate("Infinity")).toBeNull();
+      expect(field.validate("12.5")).toBeNull();
+      expect(field.validate("")).toBeNull();
     });
 
     it("applies positive values", () => {

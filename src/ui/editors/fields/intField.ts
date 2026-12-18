@@ -2,6 +2,7 @@ import type { ModelOverride } from "../../../interfaces/settings";
 import { InputField } from "./inputField";
 import { Field } from "../../strings";
 import { OverrideEntry } from "../override/entry";
+import type { InputValidator } from "../override/fields/base";
 
 /**
  * Generic integer input field for any `ModelOverride` property.
@@ -9,12 +10,21 @@ import { OverrideEntry } from "../override/entry";
  * When `target` is null, writes to the top-level override object.
  * When set, writes to `override[target][property]`.
  *
- * Subclasses provide their own `validate` and may override `apply`
- * to customize rounding or zero handling.
+ * `validate` accepts only whole numbers (trimmed, blank → null); the
+ * default pass-through would let garbage into `apply`, which then
+ * silently deletes the key instead of surfacing the invalid input.
  */
 export class IntField extends InputField {
   readonly id: string;
   override readonly field: Field;
+
+  /** Accepts only whole numbers; blank → null (no-op). */
+  readonly validate: InputValidator = (raw) => {
+    const trimmed = raw.trim();
+    if (trimmed === "") return null;
+    const n = Number(trimmed);
+    return Number.isInteger(n) ? trimmed : null;
+  };
 
   constructor(
     readonly target: string | null,
@@ -40,8 +50,7 @@ export class IntField extends InputField {
     if (isFinite(n)) {
       const target = this.target
         ? (override[this.target as keyof ModelOverride] as
-            | Record<string, number>
-            | undefined)
+            Record<string, number> | undefined)
         : (override as Record<string, number>);
       if (target) {
         target[this.property] = n;
@@ -53,8 +62,7 @@ export class IntField extends InputField {
     } else {
       const target = this.target
         ? (override[this.target as keyof ModelOverride] as
-            | Record<string, number>
-            | undefined)
+            Record<string, number> | undefined)
         : (override as Record<string, number>);
       if (target) {
         delete target[this.property];
@@ -68,8 +76,7 @@ export class IntField extends InputField {
   override remove(override: ModelOverride): boolean {
     const target = this.target
       ? (override[this.target as keyof ModelOverride] as
-          | Record<string, number>
-          | undefined)
+          Record<string, number> | undefined)
       : (override as Record<string, number>);
     const had = target?.[this.property] !== undefined;
     if (target) {
@@ -84,8 +91,7 @@ export class IntField extends InputField {
   override summaryPart(override: ModelOverride): string | null {
     const obj = this.target
       ? (override[this.target as keyof ModelOverride] as
-          | Record<string, number>
-          | undefined)
+          Record<string, number> | undefined)
       : (override as Record<string, number>);
     const value = obj?.[this.property as never as keyof {}];
     return value === undefined ? null : `${this.property}: ${value}`;
