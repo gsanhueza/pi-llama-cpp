@@ -1,27 +1,16 @@
-import type { LlamaSettings } from "../../interfaces/settings";
-import { SettingsItem, type ValidationResult } from "../base";
+import { BooleanSettingsItem } from "./booleanSettingsItem";
 
-export class AutoloadOnMessageSettingsItem extends SettingsItem {
-  readonly id = "autoloadOnMessage";
-  readonly label = "Autoload on message";
-  readonly description =
-    "Auto-load the selected model when you send a message (immediate)";
-  readonly values = ["on", "off"];
-
+export class AutoloadOnMessageSettingsItem extends BooleanSettingsItem {
   static get defaultValue(): boolean {
     return true;
   }
 
-  format(config: LlamaSettings): string {
-    return (config[this.id] ?? AutoloadOnMessageSettingsItem.defaultValue)
-      ? "on"
-      : "off";
-  }
-
-  setConfig(_config: LlamaSettings, value: string): ValidationResult {
-    return {
-      valid: true,
-      config: { autoloadOnMessage: value === "on" },
-    };
+  constructor() {
+    super(
+      "autoloadOnMessage",
+      "Autoload on message",
+      "Auto-load the selected model when you send a message (immediate)",
+      AutoloadOnMessageSettingsItem.defaultValue,
+    );
   }
 }

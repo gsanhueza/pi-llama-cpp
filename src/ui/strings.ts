@@ -89,7 +89,7 @@ export const FIELDS = {
   },
   reasoning: {
     label: "Reasoning",
-    description: "Is this a reasoning model? (true = default)",
+    description: "Is this a reasoning model? (default = true)",
   },
   contextSize: {
     label: "Context size",

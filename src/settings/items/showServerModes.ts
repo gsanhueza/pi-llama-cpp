@@ -1,26 +1,16 @@
-import type { LlamaSettings } from "../../interfaces/settings";
-import { SettingsItem, type ValidationResult } from "../base";
+import { BooleanSettingsItem } from "./booleanSettingsItem";
 
-export class ShowServerModesSettingsItem extends SettingsItem {
-  readonly id = "showServerModes";
-  readonly label = "Show server modes";
-  readonly description = "Show the server type, e.g. (router), next to URLs";
-  readonly values = ["on", "off"];
-
+export class ShowServerModesSettingsItem extends BooleanSettingsItem {
   static get defaultValue(): boolean {
     return false;
   }
 
-  format(config: LlamaSettings): string {
-    return (config[this.id] ?? ShowServerModesSettingsItem.defaultValue)
-      ? "on"
-      : "off";
-  }
-
-  setConfig(_config: LlamaSettings, value: string): ValidationResult {
-    return {
-      valid: true,
-      config: { showServerModes: value === "on" },
-    };
+  constructor() {
+    super(
+      "showServerModes",
+      "Show server modes",
+      "Show the server type, e.g. (router), next to URLs",
+      ShowServerModesSettingsItem.defaultValue,
+    );
   }
 }

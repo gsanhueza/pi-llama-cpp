@@ -1,26 +1,16 @@
-import type { LlamaSettings } from "../../interfaces/settings";
-import { SettingsItem, type ValidationResult } from "../base";
+import { BooleanSettingsItem } from "./booleanSettingsItem";
 
-export class EnableSSESettingsItem extends SettingsItem {
-  readonly id = "enableSSE";
-  readonly label = "Enable SSE";
-  readonly description = "Use SSE to track model loading progress (next open)";
-  readonly values = ["on", "off"];
-
+export class EnableSSESettingsItem extends BooleanSettingsItem {
   static get defaultValue(): boolean {
     return true;
   }
 
-  format(config: LlamaSettings): string {
-    return (config[this.id] ?? EnableSSESettingsItem.defaultValue)
-      ? "on"
-      : "off";
-  }
-
-  setConfig(_config: LlamaSettings, value: string): ValidationResult {
-    return {
-      valid: true,
-      config: { enableSSE: value === "on" },
-    };
+  constructor() {
+    super(
+      "enableSSE",
+      "Enable SSE",
+      "Use SSE to track model loading progress (next open)",
+      EnableSSESettingsItem.defaultValue,
+    );
   }
 }

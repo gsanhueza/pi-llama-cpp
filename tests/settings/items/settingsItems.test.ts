@@ -10,165 +10,70 @@ import { ShowServerModesSettingsItem } from "../../../src/settings/items/showSer
 import { ShowServerUrlsSettingsItem } from "../../../src/settings/items/showServerUrls";
 import { SortBySettingsItem } from "../../../src/settings/items/sortBy";
 
-// ─── EnableSSE ──────────────────────────────────────────────────────────────
+// ─── Boolean on/off items ───────────────────────────────────────────────────
 
-describe("EnableSSESettingsItem", () => {
-  const item = new EnableSSESettingsItem();
+const booleanItems = [
+  {
+    name: "EnableSSESettingsItem",
+    item: new EnableSSESettingsItem(),
+    key: "enableSSE",
+    defaultValue: true,
+  },
+  {
+    name: "AutoloadOnMessageSettingsItem",
+    item: new AutoloadOnMessageSettingsItem(),
+    key: "autoloadOnMessage",
+    defaultValue: true,
+  },
+  {
+    name: "ReactToModelSelectSettingsItem",
+    item: new ReactToModelSelectSettingsItem(),
+    key: "reactToModelSelect",
+    defaultValue: true,
+  },
+  {
+    name: "ShowServerUrlsSettingsItem",
+    item: new ShowServerUrlsSettingsItem(),
+    key: "showServerUrls",
+    defaultValue: true,
+  },
+  {
+    name: "ShowServerModesSettingsItem",
+    item: new ShowServerModesSettingsItem(),
+    key: "showServerModes",
+    defaultValue: false,
+  },
+] as const;
 
-  it("formats true as 'on'", () => {
-    expect(item.format({ enableSSE: true })).toBe("on");
-  });
+for (const { name, item, key, defaultValue } of booleanItems) {
+  describe(name, () => {
+    it("formats true as 'on'", () => {
+      expect(item.format({ [key]: true })).toBe("on");
+    });
 
-  it("formats false as 'off'", () => {
-    expect(item.format({ enableSSE: false })).toBe("off");
-  });
+    it("formats false as 'off'", () => {
+      expect(item.format({ [key]: false })).toBe("off");
+    });
 
-  it("formats missing value as default ('on')", () => {
-    expect(item.format({})).toBe("on");
-  });
+    it(`formats missing value as default ('${defaultValue ? "on" : "off"}')`, () => {
+      expect(item.format({})).toBe(defaultValue ? "on" : "off");
+    });
 
-  it("sets config to true when value is 'on'", () => {
-    expect(item.setConfig({}, "on")).toEqual({
-      valid: true,
-      config: { enableSSE: true },
+    it("sets config to true when value is 'on'", () => {
+      expect(item.setConfig({}, "on")).toEqual({
+        valid: true,
+        config: { [key]: true },
+      });
+    });
+
+    it("sets config to false when value is 'off'", () => {
+      expect(item.setConfig({}, "off")).toEqual({
+        valid: true,
+        config: { [key]: false },
+      });
     });
   });
-
-  it("sets config to false when value is 'off'", () => {
-    expect(item.setConfig({}, "off")).toEqual({
-      valid: true,
-      config: { enableSSE: false },
-    });
-  });
-});
-
-// ─── AutoloadOnMessage ──────────────────────────────────────────────────────
-
-describe("AutoloadOnMessageSettingsItem", () => {
-  const item = new AutoloadOnMessageSettingsItem();
-
-  it("formats true as 'on'", () => {
-    expect(item.format({ autoloadOnMessage: true })).toBe("on");
-  });
-
-  it("formats false as 'off'", () => {
-    expect(item.format({ autoloadOnMessage: false })).toBe("off");
-  });
-
-  it("formats missing value as default ('on')", () => {
-    expect(item.format({})).toBe("on");
-  });
-
-  it("sets config to true when value is 'on'", () => {
-    expect(item.setConfig({}, "on")).toEqual({
-      valid: true,
-      config: { autoloadOnMessage: true },
-    });
-  });
-
-  it("sets config to false when value is 'off'", () => {
-    expect(item.setConfig({}, "off")).toEqual({
-      valid: true,
-      config: { autoloadOnMessage: false },
-    });
-  });
-});
-
-// ─── ReactToModelSelect ─────────────────────────────────────────────────────
-
-describe("ReactToModelSelectSettingsItem", () => {
-  const item = new ReactToModelSelectSettingsItem();
-
-  it("formats true as 'on'", () => {
-    expect(item.format({ reactToModelSelect: true })).toBe("on");
-  });
-
-  it("formats false as 'off'", () => {
-    expect(item.format({ reactToModelSelect: false })).toBe("off");
-  });
-
-  it("formats missing value as default ('on')", () => {
-    expect(item.format({})).toBe("on");
-  });
-
-  it("sets config to true when value is 'on'", () => {
-    expect(item.setConfig({}, "on")).toEqual({
-      valid: true,
-      config: { reactToModelSelect: true },
-    });
-  });
-
-  it("sets config to false when value is 'off'", () => {
-    expect(item.setConfig({}, "off")).toEqual({
-      valid: true,
-      config: { reactToModelSelect: false },
-    });
-  });
-});
-
-// ─── ShowServerUrls ─────────────────────────────────────────────────────────
-
-describe("ShowServerUrlsSettingsItem", () => {
-  const item = new ShowServerUrlsSettingsItem();
-
-  it("formats true as 'on'", () => {
-    expect(item.format({ showServerUrls: true })).toBe("on");
-  });
-
-  it("formats false as 'off'", () => {
-    expect(item.format({ showServerUrls: false })).toBe("off");
-  });
-
-  it("formats missing value as default ('on')", () => {
-    expect(item.format({})).toBe("on");
-  });
-
-  it("sets config to true when value is 'on'", () => {
-    expect(item.setConfig({}, "on")).toEqual({
-      valid: true,
-      config: { showServerUrls: true },
-    });
-  });
-
-  it("sets config to false when value is 'off'", () => {
-    expect(item.setConfig({}, "off")).toEqual({
-      valid: true,
-      config: { showServerUrls: false },
-    });
-  });
-});
-
-// ─── ShowServerModes ────────────────────────────────────────────────────────
-
-describe("ShowServerModesSettingsItem", () => {
-  const item = new ShowServerModesSettingsItem();
-
-  it("formats true as 'on'", () => {
-    expect(item.format({ showServerModes: true })).toBe("on");
-  });
-
-  it("formats false as 'off'", () => {
-    expect(item.format({ showServerModes: false })).toBe("off");
-  });
-
-  it("formats missing value as default ('off')", () => {
-    expect(item.format({})).toBe("off");
-  });
-
-  it("sets config to true when value is 'on'", () => {
-    expect(item.setConfig({}, "on")).toEqual({
-      valid: true,
-      config: { showServerModes: true },
-    });
-  });
-
-  it("sets config to false when value is 'off'", () => {
-    expect(item.setConfig({}, "off")).toEqual({
-      valid: true,
-      config: { showServerModes: false },
-    });
-  });
-});
+}
 
 // ─── PollingInterval ────────────────────────────────────────────────────────
 
