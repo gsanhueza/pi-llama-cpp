@@ -365,10 +365,10 @@ describe("OverrideField.displayValue", () => {
   const display = (id: string, override: ModelOverride): string =>
     OverrideFields.byId(id).displayValue(new OverrideEntry("gpt-*", override));
 
-  it("formats cost fields, defaulting to 0", () => {
-    expect(display("cost.input", {})).toBe("0");
+  it("formats cost fields, showing — when unset", () => {
+    expect(display("cost.input", {})).toBe("—");
     expect(display("cost.input", { cost: { input: 0.2 } })).toBe("0.2");
-    expect(display("cost.cacheWrite", {})).toBe("0");
+    expect(display("cost.cacheWrite", {})).toBe("—");
   });
 
   it("formats capabilities and reasoning labels", () => {
@@ -380,8 +380,8 @@ describe("OverrideField.displayValue", () => {
     expect(display("reasoning", { reasoning: false })).toBe("false");
   });
 
-  it("formats maxTokens/contextSize, defaulting to 0", () => {
-    expect(display("maxTokens", {})).toBe("0");
+  it("formats maxTokens/contextSize, showing — when unset", () => {
+    expect(display("maxTokens", {})).toBe("—");
     expect(display("maxTokens", { maxTokens: 4096 })).toBe("4096");
     expect(display("contextSize", { contextSize: 8192 })).toBe("8192");
   });

@@ -1,7 +1,6 @@
 import type { ModelCost, ModelCostRates } from "@earendil-works/pi-ai";
 import type { ModelOverride } from "../../../../interfaces/settings";
 import type { Field } from "../../../strings";
-import { OverrideEntry } from "../entry";
 import type { InputValidator } from "./base";
 import { FloatField } from "../../fields/floatField";
 import { parseNonNegative } from "./base";
@@ -25,10 +24,6 @@ export class CostField extends FloatField {
     super("cost", key, field);
     this.id = id;
     this.field = field;
-  }
-
-  displayValue(entry: OverrideEntry): string {
-    return String(entry.override.cost?.[this.key] ?? 0);
   }
 
   override readonly validate: InputValidator = (raw) => {

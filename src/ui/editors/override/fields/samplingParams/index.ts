@@ -1,8 +1,8 @@
 import { FIELDS } from "../../../../strings";
 import type { Field } from "../../../../strings";
 import type { OverrideField } from "../base";
-import { SamplingParamField } from "./samplingParamField";
-import { SamplingParamIntField } from "./samplingParamIntField";
+import { FloatField } from "../../../fields/floatField";
+import { IntField } from "../../../fields/intField";
 
 /** Sampling param leaf specs: [key, FIELDS entry, is integer] */
 const SAMPLING_PARAM_SPECS: [string, Field, boolean?][] = [
@@ -20,6 +20,6 @@ const SAMPLING_PARAM_SPECS: [string, Field, boolean?][] = [
 export const SAMPLING_PARAM_FIELDS: OverrideField[] = SAMPLING_PARAM_SPECS.map(
   ([property, field, isInt]) =>
     isInt
-      ? new SamplingParamIntField(`samplingParams.${property}`, property, field)
-      : new SamplingParamField(`samplingParams.${property}`, property, field),
+      ? new IntField("samplingParams", property, field)
+      : new FloatField("samplingParams", property, field),
 );

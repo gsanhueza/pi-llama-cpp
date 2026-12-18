@@ -41,7 +41,7 @@ export class IntField extends InputField {
       ? entry.override[this.target as keyof ModelOverride]
       : entry.override;
     const val = obj?.[this.property as never as keyof {}];
-    return String(val ?? 0);
+    return val === undefined || val === null ? "\u2014" : String(val);
   }
 
   /** Applies the committed value. */

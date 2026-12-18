@@ -34,9 +34,9 @@ describe("IntField", () => {
   describe("contextSize", () => {
     const field = new IntField(null, "contextSize", FIELDS.contextSize);
 
-    it("defaults to 0 when contextSize is undefined", () => {
+    it("shows — when contextSize is undefined", () => {
       const entry = new OverrideEntry("gpt-*", {});
-      expect(field.displayValue(entry)).toBe("0");
+      expect(field.displayValue(entry)).toBe("—");
     });
 
     it("displays the stored value", () => {
@@ -94,9 +94,9 @@ describe("IntField", () => {
   describe("maxTokens", () => {
     const field = new IntField(null, "maxTokens", FIELDS.maxTokens);
 
-    it("defaults to 0 when maxTokens is undefined", () => {
+    it("shows — when maxTokens is undefined", () => {
       const entry = new OverrideEntry("gpt-*", {});
-      expect(field.displayValue(entry)).toBe("0");
+      expect(field.displayValue(entry)).toBe("—");
     });
 
     it("applies positive values", () => {

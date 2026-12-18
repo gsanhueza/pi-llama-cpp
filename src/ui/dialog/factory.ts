@@ -95,8 +95,8 @@ export class DialogFactory {
     validate?: (raw: string) => string | null,
   ): SettingItem["submenu"] {
     return (currentValue, done) => {
-      // Unset fields show "—" as display — pass empty string so the
-      // input dialog starts blank (pressing Enter triggers reset).
+      // Unset fields show "—" as display — pass an empty string so the
+      // input dialog starts blank.
       const initial = currentValue === "\u2014" ? "" : currentValue;
       const dialog = this.input({
         title,

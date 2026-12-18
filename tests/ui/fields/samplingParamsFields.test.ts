@@ -2,30 +2,30 @@ import { describe, expect, it } from "vitest";
 import type { ModelOverride } from "../../../src/interfaces/settings";
 import { FIELDS } from "../../../src/ui/strings";
 import { OverrideEntry } from "../../../src/ui/editors/override/entry";
-import { SamplingParamField } from "../../../src/ui/editors/override/fields/samplingParams/samplingParamField";
+import { FloatField } from "../../../src/ui/editors/fields/floatField";
 
-const frequencyPenaltyField = new SamplingParamField(
-  "samplingParams.frequency_penalty",
+const frequencyPenaltyField = new FloatField(
+  "samplingParams",
   "frequency_penalty",
   FIELDS.samplingParamsFrequencyPenalty,
 );
-const minPField = new SamplingParamField(
-  "samplingParams.min_p",
+const minPField = new FloatField(
+  "samplingParams",
   "min_p",
   FIELDS.samplingParamsMinP,
 );
-const presencePenaltyField = new SamplingParamField(
-  "samplingParams.presence_penalty",
+const presencePenaltyField = new FloatField(
+  "samplingParams",
   "presence_penalty",
   FIELDS.samplingParamsPresencePenalty,
 );
-const repeatPenaltyField = new SamplingParamField(
-  "samplingParams.repeat_penalty",
+const repeatPenaltyField = new FloatField(
+  "samplingParams",
   "repeat_penalty",
   FIELDS.samplingParamsRepeatPenalty,
 );
-const topPField = new SamplingParamField(
-  "samplingParams.top_p",
+const topPField = new FloatField(
+  "samplingParams",
   "top_p",
   FIELDS.samplingParamsTopP,
 );

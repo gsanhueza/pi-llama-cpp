@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { SamplingParamField } from "../../../src/ui/editors/override/fields/samplingParams/samplingParamField";
+import type { FloatField } from "../../../src/ui/editors/fields/floatField";
 import { SAMPLING_PARAM_FIELDS } from "../../../src/ui/editors/override/fields/samplingParams";
 import { SamplingParamsGroupField } from "../../../src/ui/editors/override/fields/samplingParams/group";
 import { OverrideEntry } from "../../../src/ui/editors/override/entry";
 
-// ─── SamplingParamField (via temperature leaf) ─────────────────────────────
+// ─── Temperature leaf (FloatField) ─────────────────────────────────────
 
-describe("SamplingParamField (temperature)", () => {
+describe("FloatField (temperature)", () => {
   const field = SAMPLING_PARAM_FIELDS.find(
-    (f) => f.id === "samplingParams.temperature",
-  )! as SamplingParamField;
+    (f) => f.id === "temperature",
+  )! as FloatField;
 
   describe("displayValue", () => {
     it("returns — when temperature is absent", () => {
@@ -115,14 +115,11 @@ describe("SamplingParamField (temperature)", () => {
   });
 });
 
-// ─── SamplingParamIntField (top_k / seed leaves) ───────────────────────────
+// ─── IntField leaves (top_k / seed) ─────────────────────────────
 
-describe("SamplingParamIntField", () => {
+describe("IntField leaves (top_k / seed)", () => {
   const fields = ["top_k", "seed"].map(
-    (key) =>
-      SAMPLING_PARAM_FIELDS.find(
-        (f) => f.id === `samplingParams.${key}`,
-      )! as SamplingParamField,
+    (key) => SAMPLING_PARAM_FIELDS.find((f) => f.id === key)! as FloatField,
   );
 
   it("validates integer input", () => {
@@ -150,16 +147,31 @@ describe("SamplingParamIntField", () => {
     expect(override.samplingParams?.top_k).toBe(40);
   });
 
+  it("stores a committed 0 (zero is valid for nested targets)", () => {
+    const floatField = SAMPLING_PARAM_FIELDS.find(
+      (f) => f.id === "temperature",
+    )! as FloatField;
+    const override: Parameters<typeof floatField.apply>[0] = {};
+    floatField.apply(override, "0");
+    expect(override.samplingParams).toEqual({ temperature: 0 });
+    expect(floatField.displayValue(new OverrideEntry("x", override))).toBe("0");
+
+    const intField = fields[0];
+    const intOverride: Parameters<typeof intField.apply>[0] = {};
+    intField.apply(intOverride, "0");
+    expect(intOverride.samplingParams).toEqual({ top_k: 0 });
+  });
+
   it("keeps the same ids as before the collapse", () => {
     expect(SAMPLING_PARAM_FIELDS.map((f) => f.id)).toEqual([
-      "samplingParams.temperature",
-      "samplingParams.top_k",
-      "samplingParams.top_p",
-      "samplingParams.min_p",
-      "samplingParams.repeat_penalty",
-      "samplingParams.presence_penalty",
-      "samplingParams.frequency_penalty",
-      "samplingParams.seed",
+      "temperature",
+      "top_k",
+      "top_p",
+      "min_p",
+      "repeat_penalty",
+      "presence_penalty",
+      "frequency_penalty",
+      "seed",
     ]);
   });
 });

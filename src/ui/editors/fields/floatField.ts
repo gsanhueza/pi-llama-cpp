@@ -38,7 +38,7 @@ export class FloatField extends InputField {
   displayValue(entry: OverrideEntry): string {
     const obj = entry.override[this.target as keyof ModelOverride];
     const value = obj?.[this.property as never as keyof {}];
-    return String(value ?? 0);
+    return value === undefined || value === null ? "\u2014" : String(value);
   }
 
   /** Applies the committed value to the target object. */

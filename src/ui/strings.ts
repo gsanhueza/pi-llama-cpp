@@ -93,14 +93,12 @@ export const FIELDS = {
   },
   contextSize: {
     label: "Context size",
-    note: "(0 = autodetect)",
-    description: "Override detected context size (0 = autodetect)",
+    description: "Override detected context size",
     placeholder: "32768",
   },
   maxTokens: {
     label: "Max tokens",
-    note: "(0 = autodetect)",
-    description: "Override max generation tokens (0 = autodetect)",
+    description: "Override max generation tokens",
     placeholder: "4096",
   },
   samplingParams: {
