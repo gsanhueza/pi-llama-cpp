@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { TemperatureField } from "../../../src/ui/editors/override/fields/samplingParams";
+import { SamplingParamField } from "../../../src/ui/editors/override/fields/samplingParams/samplingParamField";
+import { SAMPLING_PARAM_FIELDS } from "../../../src/ui/editors/override/fields/samplingParams";
 import { SamplingParamsGroupField } from "../../../src/ui/editors/override/fields/samplingParams/group";
 import { OverrideEntry } from "../../../src/ui/editors/override/entry";
 
-// ─── TemperatureField (NumericSamplingParamField) ──────────────────────────
+// ─── SamplingParamField (via temperature leaf) ─────────────────────────────
 
-describe("TemperatureField", () => {
-  const field = new TemperatureField();
+describe("SamplingParamField (temperature)", () => {
+  const field = SAMPLING_PARAM_FIELDS.find(
+    (f) => f.id === "samplingParams.temperature",
+  )! as SamplingParamField;
 
   describe("displayValue", () => {
     it("returns — when temperature is absent", () => {
@@ -109,6 +112,55 @@ describe("TemperatureField", () => {
     it("returns null when not set", () => {
       expect(field.summaryPart({})).toBeNull();
     });
+  });
+});
+
+// ─── SamplingParamIntField (top_k / seed leaves) ───────────────────────────
+
+describe("SamplingParamIntField", () => {
+  const fields = ["top_k", "seed"].map(
+    (key) =>
+      SAMPLING_PARAM_FIELDS.find(
+        (f) => f.id === `samplingParams.${key}`,
+      )! as SamplingParamField,
+  );
+
+  it("validates integer input", () => {
+    for (const field of fields) {
+      expect(field.validate("40")).toBe("40");
+      expect(field.validate("-1")).toBe("-1");
+    }
+  });
+
+  it("rejects non-numeric input instead of passing it through", () => {
+    for (const field of fields) {
+      expect(field.validate("abc")).toBeNull();
+      expect(field.validate("Infinity")).toBeNull();
+      expect(field.validate("1.5")).toBeNull();
+      expect(field.validate("")).toBeNull();
+    }
+  });
+
+  it("apply no longer deletes the key on garbage input", () => {
+    const field = fields[0];
+    const override: Parameters<typeof field.apply>[0] = {
+      samplingParams: { top_k: 40 },
+    };
+    expect(field.validate("abc")).toBeNull();
+    expect(override.samplingParams?.top_k).toBe(40);
+  });
+
+  it("keeps the same ids as before the collapse", () => {
+    expect(SAMPLING_PARAM_FIELDS.map((f) => f.id)).toEqual([
+      "samplingParams.temperature",
+      "samplingParams.top_k",
+      "samplingParams.top_p",
+      "samplingParams.min_p",
+      "samplingParams.repeat_penalty",
+      "samplingParams.presence_penalty",
+      "samplingParams.frequency_penalty",
+      "samplingParams.seed",
+    ]);
   });
 });
 

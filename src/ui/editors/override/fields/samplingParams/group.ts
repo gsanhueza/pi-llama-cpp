@@ -6,7 +6,7 @@ import type { ModelOverride } from "../../../../../interfaces/settings";
 
 /**
  * Sampling params group field: a gateway that opens a nested
- * `SettingsList` with the 13 individual param fields.
+ * `SettingsList` with the 8 individual param fields.
  *
  * The group field itself doesn't store data — `remove` clears the entire
  * `samplingParams` object. `displayValue` shows a count when params are set.
@@ -36,7 +36,8 @@ export class SamplingParamsGroupField extends OverrideField {
   /** Shows the count in the entry summary. */
   summaryPart(override: ModelOverride): string | null {
     const params = override.samplingParams;
-    if (!params || Object.keys(params).length === 0) return null;
-    return `samplingParams: ${pluralize(Object.keys(params).length, "param")}`;
+    const count = Object.keys(params || {}).length;
+    if (!params || count === 0) return null;
+    return `samplingParams: ${pluralize(count, "param")}`;
   }
 }

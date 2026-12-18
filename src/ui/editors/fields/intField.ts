@@ -50,7 +50,8 @@ export class IntField extends InputField {
     if (isFinite(n)) {
       const target = this.target
         ? (override[this.target as keyof ModelOverride] as
-            Record<string, number> | undefined)
+            | Record<string, number>
+            | undefined)
         : (override as Record<string, number>);
       if (target) {
         target[this.property] = n;
@@ -62,7 +63,8 @@ export class IntField extends InputField {
     } else {
       const target = this.target
         ? (override[this.target as keyof ModelOverride] as
-            Record<string, number> | undefined)
+            | Record<string, number>
+            | undefined)
         : (override as Record<string, number>);
       if (target) {
         delete target[this.property];
@@ -76,7 +78,8 @@ export class IntField extends InputField {
   override remove(override: ModelOverride): boolean {
     const target = this.target
       ? (override[this.target as keyof ModelOverride] as
-          Record<string, number> | undefined)
+          | Record<string, number>
+          | undefined)
       : (override as Record<string, number>);
     const had = target?.[this.property] !== undefined;
     if (target) {
@@ -91,7 +94,8 @@ export class IntField extends InputField {
   override summaryPart(override: ModelOverride): string | null {
     const obj = this.target
       ? (override[this.target as keyof ModelOverride] as
-          Record<string, number> | undefined)
+          | Record<string, number>
+          | undefined)
       : (override as Record<string, number>);
     const value = obj?.[this.property as never as keyof {}];
     return value === undefined ? null : `${this.property}: ${value}`;

@@ -1,32 +1,25 @@
+import { FIELDS } from "../../../../strings";
+import type { Field } from "../../../../strings";
 import type { OverrideField } from "../base";
-import { FrequencyPenaltyField } from "./frequencyPenalty";
-import { MinPField } from "./minP";
-import { PresencePenaltyField } from "./presencePenalty";
-import { RepeatPenaltyField } from "./repeatPenalty";
-import { SeedField } from "./seed";
-import { TemperatureField } from "./temperature";
-import { TopKField } from "./topK";
-import { TopPField } from "./topP";
+import { SamplingParamField } from "./samplingParamField";
+import { SamplingParamIntField } from "./samplingParamIntField";
 
-/** All sampling param fields, in a logical grouping order. */
-export const SAMPLING_PARAM_FIELDS: OverrideField[] = [
-  new TemperatureField(),
-  new TopKField(),
-  new TopPField(),
-  new MinPField(),
-  new RepeatPenaltyField(),
-  new PresencePenaltyField(),
-  new FrequencyPenaltyField(),
-  new SeedField(),
+/** Sampling param leaf specs: [key, FIELDS entry, is integer] */
+const SAMPLING_PARAM_SPECS: [string, Field, boolean?][] = [
+  ["temperature", FIELDS.samplingParamsTemperature],
+  ["top_k", FIELDS.samplingParamsTopK, true],
+  ["top_p", FIELDS.samplingParamsTopP],
+  ["min_p", FIELDS.samplingParamsMinP],
+  ["repeat_penalty", FIELDS.samplingParamsRepeatPenalty],
+  ["presence_penalty", FIELDS.samplingParamsPresencePenalty],
+  ["frequency_penalty", FIELDS.samplingParamsFrequencyPenalty],
+  ["seed", FIELDS.samplingParamsSeed, true],
 ];
 
-export {
-  FrequencyPenaltyField,
-  MinPField,
-  PresencePenaltyField,
-  RepeatPenaltyField,
-  SeedField,
-  TemperatureField,
-  TopKField,
-  TopPField,
-};
+/** All sampling param fields, in a logical grouping order. */
+export const SAMPLING_PARAM_FIELDS: OverrideField[] = SAMPLING_PARAM_SPECS.map(
+  ([property, field, isInt]) =>
+    isInt
+      ? new SamplingParamIntField(`samplingParams.${property}`, property, field)
+      : new SamplingParamField(`samplingParams.${property}`, property, field),
+);
