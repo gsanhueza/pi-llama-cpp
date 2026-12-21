@@ -218,10 +218,12 @@ export abstract class Server {
    * can't catch a wrong key).
    *
    * - Health fails (timeout)          → `TIMEOUT`
-   * - Health fails (other)            → `UNREACHABLE`
-   * - Health 200 + models/props 401   → `UNAUTHORIZED`
-   * - Health 200 + models fails       → `TIMEOUT` / `UNREACHABLE`
-   * - Health 200 + rest OK            → `READY` with the parsed bodies
+   * - Health 5xx                      → `UNREACHABLE`
+   * - Health 3xx/4xx                  → passes the gate (host is alive);
+   *   readiness is decided by the probes below
+   * - Models/props 401                → `UNAUTHORIZED`
+   * - Models fails                    → `TIMEOUT` / `UNREACHABLE`
+   * - Rest OK                         → `READY` with the parsed bodies
    *
    * A failed props fetch is otherwise tolerated (404 on servers without
    * `/props`, HTML from an SPA catch-all): `props` stays undefined.
@@ -241,7 +243,7 @@ export abstract class Server {
         timeout,
         RequestPolicy.Status,
       );
-      if (healthStatus !== 200) return { status: ServerStatus.UNREACHABLE };
+      if (healthStatus >= 500) return { status: ServerStatus.UNREACHABLE };
 
       // Auth + props only after health passes.
       const [auth, props] = await Promise.allSettled([
