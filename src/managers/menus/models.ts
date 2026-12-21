@@ -47,7 +47,7 @@ export class ModelsMenu {
     // Process the execution
     const event = await this.selectionLoop(
       ctx,
-      await this.serverManager.getAllModels(),
+      await this.serverManager.getChatModels(),
     );
 
     if (!event) return;

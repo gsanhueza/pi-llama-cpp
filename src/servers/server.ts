@@ -360,6 +360,18 @@ export abstract class Server {
   }
 
   /**
+   * Reads a model's declared output modalities from `/v1/models`
+   * architecture data. Centralized here so per-server wire differences
+   * (e.g. llama-swap's `modalities` block) have a single override point.
+   *
+   * @param model — The model instance.
+   * @returns The output modalities, or an empty list when undeclared.
+   */
+  getOutputModalities(model: Model): ("text" | "decisions")[] {
+    return model.data.architecture?.output_modalities ?? [];
+  }
+
+  /**
    * Resolves the display name for a model — the override when present,
    * else the first alias or the model ID.
    *

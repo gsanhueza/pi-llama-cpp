@@ -155,6 +155,76 @@ describe("ServerManager", () => {
     expect(allModels.map((m) => m.id)).toEqual(["model-1", "model-2"]);
   });
 
+  describe("decision model registration", () => {
+    /** Adds decision flags to a mock model, defaulting to plain chat. */
+    const withDecision = (
+      name: string,
+      flags: { isDecisionModel?: boolean; isDecisionOnly?: boolean } = {},
+    ) =>
+      createMockModel(name, {
+        isDecisionModel: false,
+        isDecisionOnly: false,
+        ...flags,
+        toProviderConfig: vi.fn().mockResolvedValue({ id: name, chat: true }),
+        toClassifierConfig: vi
+          .fn()
+          .mockResolvedValue({ id: name, type: "classifier" }),
+      });
+
+    it("registers decision-only models as classifiers, not chat models", async () => {
+      const manager = new ServerManager(
+        settingsStub,
+        createSeededServerFactory({
+          "http://127.0.0.1:9931": [
+            withDecision("decider", {
+              isDecisionModel: true,
+              isDecisionOnly: true,
+            }),
+          ],
+        }),
+      );
+      vi.mocked(settingsStub.resolveServerConfigs).mockResolvedValue([
+        configOf("http://127.0.0.1:9931"),
+      ]);
+      await manager.update(mockPi);
+
+      expect(mockPi.registerProvider).toHaveBeenCalledWith(
+        "llama-server=http://127.0.0.1:9931",
+        expect.objectContaining({
+          models: [{ id: "decider", type: "classifier" }],
+          classifiers: {
+            "typesafe-system-one": { classify: expect.any(Function) },
+          },
+        }),
+      );
+    });
+
+    it("keeps a decision+text model in the chat list and adds a classifier", async () => {
+      const manager = new ServerManager(
+        settingsStub,
+        createSeededServerFactory({
+          "http://127.0.0.1:9931": [
+            withDecision("hybrid", { isDecisionModel: true }),
+          ],
+        }),
+      );
+      vi.mocked(settingsStub.resolveServerConfigs).mockResolvedValue([
+        configOf("http://127.0.0.1:9931"),
+      ]);
+      await manager.update(mockPi);
+
+      expect(mockPi.registerProvider).toHaveBeenCalledWith(
+        "llama-server=http://127.0.0.1:9931",
+        expect.objectContaining({
+          models: [
+            { id: "hybrid", chat: true },
+            { id: "hybrid", type: "classifier" },
+          ],
+        }),
+      );
+    });
+  });
+
   describe("live server list (re-derived from settings)", () => {
     it("should register servers added after the first scan", async () => {
       const manager = new ServerManager(

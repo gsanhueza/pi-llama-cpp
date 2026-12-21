@@ -1,3 +1,4 @@
+import { builtinProviders } from "@earendil-works/pi-ai/providers/all";
 import type {
   ExtensionAPI,
   ProviderModelConfig,
@@ -54,7 +55,8 @@ export class ServerManager {
   }
 
   /**
-   * Registers one provider per server in Pi with their model configurations.
+   * Registers one provider per server in Pi with their model configurations
+   * and the classifier implementation for decision models.
    * The manual awaiting per-server is deliberate (we want them in order)
    *
    * @param pi The Pi extension API
@@ -140,16 +142,38 @@ export class ServerManager {
    * @param pi The Pi API
    */
   private async registerProvider(server: Server, pi: ExtensionAPI) {
-    const modelConfigs: ProviderModelConfig[] = await Promise.all(
-      server.models.map((m) => m.toProviderConfig()),
+    const [chat, decisions] = await Promise.all([
+      Promise.all(
+        server.models
+          .filter((m) => !m.isDecisionOnly)
+          .map((m) => m.toProviderConfig()),
+      ),
+      Promise.all(
+        server.models
+          .filter((m) => m.isDecisionModel)
+          .map((m) => m.toClassifierConfig()),
+      ),
+    ]);
+    const models: ProviderModelConfig[] = [...chat, ...decisions];
+
+    // Pi only composes `provider.classify` when a registration carries a
+    // classifiers map. pi-ai's api/* transports aren't importable from
+    // extensions (earendil-works/pi#11452), so borrow the built-in
+    // typesafe provider's classify via the aliased providers/all entry.
+    const typesafe = builtinProviders().find(
+      (provider) => provider.id === "typesafe",
     );
+    const classify = typesafe?.classify;
+    const classifiers = classify ? { "typesafe-system-one": { classify } } : {};
+
     pi.registerProvider(server.providerId, {
       name: server.providerName,
       baseUrl: server.apiBaseUrl,
       api: API_TYPE,
       apiKey: server.apiKey,
       headers: server.headers,
-      models: modelConfigs,
+      models,
+      classifiers,
     });
   }
 
@@ -319,6 +343,17 @@ export class ServerManager {
 
     const sorter = ServerManager.SORTERS[sortBy];
     return this.servers.flatMap((s) => [...s.models].sort(sorter));
+  }
+
+  /**
+   * Returns all models that can generate text, sorted like
+   * {@link getAllModels}. Decision-only models are excluded, since
+   * "switching" to a decision-only model makes no sense.
+   *
+   * @returns Flat array of chat-capable models across all servers
+   */
+  async getChatModels(): Promise<Model[]> {
+    return (await this.getAllModels()).filter((m) => !m.isDecisionOnly);
   }
 
   private static sortByIdAsc(a: Model, b: Model): number {

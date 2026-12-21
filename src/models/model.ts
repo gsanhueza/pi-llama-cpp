@@ -2,12 +2,19 @@ import type { ModelCost } from "@earendil-works/pi-ai";
 import type { ProviderModelConfig } from "@earendil-works/pi-coding-agent";
 import { Status } from "../enums/status";
 import { DataProperty } from "../interfaces/endpoints/models";
+import type { ModelOverride } from "../interfaces/settings";
 import type { Server } from "../servers/server";
 
 /** Pi's chat model config, isolated from its public provider union. */
 type ChatModelConfig = Exclude<
   ProviderModelConfig,
   { type: "image" | "classifier" }
+>;
+
+/** Pi's classifier model config, isolated from its public provider union. */
+type ClassifierModelConfig = Extract<
+  ProviderModelConfig,
+  { type: "classifier" }
 >;
 
 /**
@@ -55,6 +62,17 @@ export class Model {
   /** Whether the model is a reasoning model (resolved by the server). */
   get reasoning(): boolean {
     return this.server.isReasoning(this.id);
+  }
+
+  /** Whether the model can serve decision (classifier) requests. */
+  get isDecisionModel(): boolean {
+    return this.server.getOutputModalities(this).includes("decisions");
+  }
+
+  /** Whether the model is decision-only and cannot generate text. */
+  get isDecisionOnly(): boolean {
+    const outputs = this.server.getOutputModalities(this);
+    return this.isDecisionModel && !outputs.includes("text");
   }
 
   /** Current load status of the model. */
@@ -107,19 +125,11 @@ export class Model {
   async toProviderConfig(): Promise<ChatModelConfig> {
     const override = this.server.findOverrideForModel(this.id) ?? {};
 
-    const userCost = override.cost ?? {};
-    const cost: ModelCost = {
-      input: userCost.input ?? 0,
-      output: userCost.output ?? 0,
-      cacheRead: userCost.cacheRead ?? 0,
-      cacheWrite: userCost.cacheWrite ?? 0,
-    };
-
-    const input = override.capabilities ?? (await this.getCapabilities());
-    const contextWindow =
-      override.contextSize && override.contextSize > 0
-        ? override.contextSize
-        : await this.getContextSize();
+    const [input, cost, contextWindow] = await Promise.all([
+      this.resolveInput(override),
+      this.resolveCost(override),
+      this.resolveContextWindow(override),
+    ]);
     const maxTokens = this.getMaxTokens(contextWindow);
     const thinkingLevelMap = await this.getThinkingLevelMap();
 
@@ -146,6 +156,71 @@ export class Model {
     }
 
     return response;
+  }
+
+  /**
+   * Converts the model into a classifier configuration object used by Pi.
+   * Only meaningful for decision models (`isDecisionModel`) — llama.cpp
+   * serves their decisions natively via `/v1/systemone`.
+   * @returns A Pi classifier configuration object
+   */
+  async toClassifierConfig(): Promise<ClassifierModelConfig> {
+    const override = this.server.findOverrideForModel(this.id) ?? {};
+
+    const [input, cost, contextWindow] = await Promise.all([
+      this.resolveInput(override),
+      this.resolveCost(override),
+      this.resolveContextWindow(override),
+    ]);
+
+    const response: ClassifierModelConfig = {
+      type: "classifier",
+      id: this.id,
+      name: this.name,
+      api: "typesafe-system-one",
+      // Must end with /v1: pi-ai resolves the request as
+      // `new URL("systemone", baseUrl + "/")`.
+      baseUrl: this.server.apiBaseUrl,
+      input,
+      cost,
+      contextWindow,
+    };
+
+    // llama.cpp reads System One images from a data-URL `images` list,
+    // not TypeSafe's `assets`, and needs no opt-in header.
+    if (input.includes("image")) {
+      response.compat = { imageInput: "images", sendImageOptInHeader: false };
+    }
+
+    return response;
+  }
+
+  /**
+   * Resolves the input modalities: the override fully replaces detection
+   * when present (it may strip or add image support).
+   */
+  private async resolveInput(
+    override: ModelOverride,
+  ): Promise<("text" | "image")[]> {
+    return override.capabilities ?? (await this.getCapabilities());
+  }
+
+  /** Resolves the cost: override fields fill in over zero defaults. */
+  private resolveCost(override: ModelOverride): ModelCost {
+    const userCost = override.cost ?? {};
+    return {
+      input: userCost.input ?? 0,
+      output: userCost.output ?? 0,
+      cacheRead: userCost.cacheRead ?? 0,
+      cacheWrite: userCost.cacheWrite ?? 0,
+    };
+  }
+
+  /** Resolves the context window: a positive override wins over detection. */
+  private async resolveContextWindow(override: ModelOverride): Promise<number> {
+    return override.contextSize && override.contextSize > 0
+      ? override.contextSize
+      : this.getContextSize();
   }
 
   /** Thinking level map for the model */

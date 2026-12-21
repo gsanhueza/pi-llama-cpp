@@ -8,6 +8,7 @@ import { Model } from "../../../src/models/model";
 import type { ServerManager } from "../../../src/managers/server";
 import type { SettingsService } from "../../../src/settings/settings";
 import { makeSettingsStub } from "../../mocks/settings";
+import { createMockModel } from "../../mocks/model";
 import { createMockPi } from "../../mocks/context";
 
 let mockServerManager: ServerManager;
@@ -18,6 +19,7 @@ let menu: ModelsMenu;
 beforeEach(() => {
   mockServerManager = {
     getAllModels: vi.fn(),
+    getChatModels: vi.fn(),
     getServer: vi.fn(),
     servers: [],
     update: vi.fn(),
@@ -65,7 +67,7 @@ describe("ModelsMenu.show - Switch action", () => {
       .spyOn(menu as any, "selectAction")
       .mockResolvedValue(Action.SWITCH);
 
-    vi.spyOn(mockServerManager, "getAllModels").mockResolvedValue([mockModel]);
+    vi.spyOn(mockServerManager, "getChatModels").mockResolvedValue([mockModel]);
 
     await expect(menu.show(mockCtx, mockPi)).rejects.toThrow(
       "Cannot find model test-model in pi registry",
@@ -107,7 +109,7 @@ describe("ModelsMenu.show - Load action", () => {
       .spyOn(menu as any, "selectAction")
       .mockResolvedValue(Action.RETRY);
 
-    vi.spyOn(mockServerManager, "getAllModels").mockResolvedValue([mockModel]);
+    vi.spyOn(mockServerManager, "getChatModels").mockResolvedValue([mockModel]);
 
     await menu.show(mockCtx, mockPi);
 
@@ -152,7 +154,7 @@ describe("ModelsMenu.show - Unload action", () => {
       .spyOn(menu as any, "selectAction")
       .mockResolvedValue(Action.UNLOAD);
 
-    vi.spyOn(mockServerManager, "getAllModels").mockResolvedValue([mockModel]);
+    vi.spyOn(mockServerManager, "getChatModels").mockResolvedValue([mockModel]);
 
     await menu.show(mockCtx, mockPi);
 
@@ -197,7 +199,7 @@ describe("ModelsMenu.show - Reload action", () => {
       .spyOn(menu as any, "selectAction")
       .mockResolvedValue(Action.RELOAD);
 
-    vi.spyOn(mockServerManager, "getAllModels").mockResolvedValue([mockModel]);
+    vi.spyOn(mockServerManager, "getChatModels").mockResolvedValue([mockModel]);
 
     await menu.show(mockCtx, mockPi);
 
@@ -242,13 +244,40 @@ describe("ModelsMenu.show - Cancel action", () => {
       .spyOn(menu as any, "selectAction")
       .mockResolvedValue(Action.CANCEL);
 
-    vi.spyOn(mockServerManager, "getAllModels").mockResolvedValue([mockModel]);
+    vi.spyOn(mockServerManager, "getChatModels").mockResolvedValue([mockModel]);
 
     await menu.show(mockCtx, mockPi);
 
     expect(selectModelSpy).toHaveBeenCalled();
     expect(selectActionSpy).toHaveBeenCalled();
     expect(mockEventManager.loadWithFeedback).not.toHaveBeenCalled();
+  });
+});
+
+describe("ModelsMenu.show - decision-only models", () => {
+  it("lists no decision-only models in the selection menu", async () => {
+    const decider = createMockModel("decider", {
+      isDecisionModel: true,
+      isDecisionOnly: true,
+    });
+    const plain = createMockModel("plain");
+    vi.spyOn(mockServerManager, "getChatModels").mockResolvedValue([plain]);
+    vi.spyOn(mockServerManager, "getAllModels").mockResolvedValue([
+      plain,
+      decider,
+    ]);
+    const selectModelSpy = vi
+      .spyOn(menu as any, "selectModel")
+      .mockResolvedValue(null);
+
+    await menu.show(
+      { ui: { notify: vi.fn(), select: vi.fn() } } as never,
+      createMockPi(),
+    );
+
+    expect(selectModelSpy).toHaveBeenCalledTimes(1);
+    const modelsArg = selectModelSpy.mock.calls[0][1] as Model[];
+    expect(modelsArg.map((m) => m.id)).toEqual(["plain"]);
   });
 });
 
@@ -281,7 +310,7 @@ describe("ModelsMenu.selectModel - twin model rows", () => {
         }),
       },
     } as never;
-    vi.spyOn(mockServerManager, "getAllModels").mockResolvedValue(models);
+    vi.spyOn(mockServerManager, "getChatModels").mockResolvedValue(models);
     vi.spyOn(menu as any, "selectAction").mockResolvedValue(Action.CANCEL);
 
     await menu.show(mockCtx, createMockPi());

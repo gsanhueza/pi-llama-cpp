@@ -56,7 +56,7 @@ interface StatusProperty {
 
 interface ArchitectureProperty {
   input_modalities: ("text" | "image" | "audio")[];
-  output_modalities: ["text"];
+  output_modalities: ("text" | "decisions")[];
 }
 
 interface MetaProperty {

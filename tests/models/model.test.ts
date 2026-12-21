@@ -28,6 +28,22 @@ const createModel = (extra: Partial<DataProperty> = {}) =>
     }),
   );
 
+/** DataProperty extras for a decision-only model (no text output). */
+const decisionOnly = {
+  architecture: {
+    input_modalities: ["text"],
+    output_modalities: ["decisions"],
+  },
+} as Partial<DataProperty>;
+
+/** DataProperty extras for a model that can decide and generate text. */
+const decisionAndText = {
+  architecture: {
+    input_modalities: ["text"],
+    output_modalities: ["text", "decisions"],
+  },
+} as Partial<DataProperty>;
+
 describe("Model (facade)", () => {
   describe("id", () => {
     it("returns the model id", () => {
@@ -225,6 +241,144 @@ describe("Model (facade)", () => {
       const config = await model.toProviderConfig();
       expect(config.samplingParams).toBeUndefined();
       expect(config.samplingParamsByThinkingLevel).toBeUndefined();
+    });
+  });
+
+  describe("decision detection", () => {
+    it("detects a decision-only model", () => {
+      const model = createModel(decisionOnly);
+      expect(model.isDecisionModel).toBe(true);
+      expect(model.isDecisionOnly).toBe(true);
+    });
+
+    it("detects a model that can decide and generate text", () => {
+      const model = createModel(decisionAndText);
+      expect(model.isDecisionModel).toBe(true);
+      expect(model.isDecisionOnly).toBe(false);
+    });
+
+    it("reports plain chat models as non-decision", () => {
+      const model = createModel({
+        architecture: {
+          input_modalities: ["text"],
+          output_modalities: ["text"],
+        },
+      });
+      expect(model.isDecisionModel).toBe(false);
+      expect(model.isDecisionOnly).toBe(false);
+    });
+
+    it("treats a missing architecture block as non-decision", () => {
+      const model = createModel({ architecture: undefined });
+      expect(model.isDecisionModel).toBe(false);
+      expect(model.isDecisionOnly).toBe(false);
+    });
+  });
+
+  describe("toClassifierConfig", () => {
+    it("builds a typesafe-system-one config on the /v1 endpoint", async () => {
+      const config = await createModel(decisionOnly).toClassifierConfig();
+      expect(config).toMatchObject({
+        type: "classifier",
+        id: "test-model",
+        name: "test-alias",
+        api: "typesafe-system-one",
+        baseUrl: "http://127.0.0.1:9931/v1",
+        input: ["text"],
+        contextWindow: 4096,
+        cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+      });
+      expect(config.compat).toBeUndefined();
+    });
+
+    it("adds the images compat for an image-capable decision model", async () => {
+      const server = createMockServer({
+        overrides: {
+          findOverrideForModel: vi.fn(),
+          getCapabilities: vi
+            .fn()
+            .mockResolvedValue(["text", "image"] as ("text" | "image")[]),
+          getContextSize: vi.fn().mockResolvedValue(4096),
+          getMaxTokens: vi.fn().mockReturnValue(4096),
+        },
+      });
+      const model = new Model(
+        {
+          id: "test-model",
+          tags: [],
+          object: "model",
+          owned_by: "test",
+          created: Date.now(),
+          ...decisionOnly,
+        },
+        server,
+      );
+      const config = await model.toClassifierConfig();
+      expect(config.input).toEqual(["text", "image"]);
+      expect(config.compat).toEqual({
+        imageInput: "images",
+        sendImageOptInHeader: false,
+      });
+    });
+
+    it("applies a capabilities override, including the compat gate", async () => {
+      const server = createMockServer({
+        overrides: {
+          findOverrideForModel: () => ({ capabilities: ["text"] }),
+          getCapabilities: vi
+            .fn()
+            .mockResolvedValue(["text", "image"] as ("text" | "image")[]),
+          getContextSize: vi.fn().mockResolvedValue(4096),
+          getMaxTokens: vi.fn().mockReturnValue(4096),
+        },
+      });
+      const model = new Model(
+        {
+          id: "test-model",
+          tags: [],
+          object: "model",
+          owned_by: "test",
+          created: Date.now(),
+          ...decisionOnly,
+        },
+        server,
+      );
+      const config = await model.toClassifierConfig();
+      expect(config.input).toEqual(["text"]);
+      expect(config.compat).toBeUndefined();
+    });
+
+    it("applies a cost override over the zero defaults", async () => {
+      const server = createMockServer({
+        overrides: {
+          findOverrideForModel: () => ({
+            cost: { input: 0.5 },
+          }),
+          getCapabilities: vi
+            .fn()
+            .mockResolvedValue(["text"] as ("text" | "image")[]),
+          getContextSize: vi.fn().mockResolvedValue(4096),
+          getMaxTokens: vi.fn().mockReturnValue(4096),
+        },
+      });
+      const model = new Model(
+        {
+          id: "test-model",
+          tags: [],
+          object: "model",
+          owned_by: "test",
+          created: Date.now(),
+          ...decisionOnly,
+        },
+        server,
+      );
+      const config = await model.toClassifierConfig();
+      expect(config.cost).toEqual({
+        input: 0.5,
+        output: 0,
+        cacheRead: 0,
+        cacheWrite: 0,
+      });
     });
   });
 });
