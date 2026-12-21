@@ -10,6 +10,7 @@ A [Pi Coding Agent](https://pi.dev/) extension that connects to multiple [llama.
 - **Load / unload / switch** — manage models directly from the Pi command palette
 - **Server mode support** — works with router, single, legacy, and llama-swap server configurations, and degrades gracefully for unrecognized servers
 - **Image capabilities detection** — detects multimodal models automatically
+- **Decision models** — registers llama.cpp decision (classifier) models with Pi, reachable from codemode scripts
 - **Flexible configuration** — via `llamaSettings`, environment variable, or legacy `llamaServerUrl`
 - **Auth support** — login into servers secured with an API key
 - **Custom headers** — send per-server HTTP headers for reverse proxies or access gateways
@@ -451,6 +452,16 @@ When browsing models via the `/models` command, you can:
 - **Cancel** — Leave the menu without performing an action
 
 > **Note:** Unloading reports a start (`Unloading <name>...`) and an end (`Unloaded <name>`) notification, but no percentage progress — unlike loading, llama-server does not stream unload progress, so the extension waits for the terminal status (via SSE when available, otherwise polling) and then notifies.
+
+### Decision Models
+
+llama.cpp ≥ 0.6.0 reports **decision (classifier) models** in `/v1/models` via `architecture.output_modalities` containing `"decisions"`. The extension registers these with Pi so codemode and extension scripts can classify structured state through them — llama.cpp serves the decisions natively via its `/v1/systemone` endpoint.
+
+- **Zero cost by default**, context window like any other model; `cost` and `capabilities` overrides apply exactly as to chat models (see [Model Overrides](#model-overrides)).
+- **Decision-only models** (no `"text"` in their output modalities) are hidden from the `/models` selection menu — they cannot generate text, so there is nothing to switch to — but remain in the Info / Unload / Reload menus. They never appear in `/model` or `--list-models`, since Pi does not list classifiers there.
+- **Usage (codemode):** `const classifiers = await models.getAvailableOfType("classifier")`, then `await models.classify(model, { state, questions })`.
+- **llama-swap** can't detect that a model is a classifier until it's loaded, but you can add `capabilities: out: [decisions]` to llama-swap's YAML config to have it available before loading the model.
+- Servers older than the decision support report `"text"` or no `architecture` block and behave exactly as before.
 
 ### Thinking Budgets
 
