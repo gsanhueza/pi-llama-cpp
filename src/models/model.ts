@@ -1,8 +1,14 @@
 import type { ModelCost } from "@earendil-works/pi-ai";
+import type { ProviderModelConfig } from "@earendil-works/pi-coding-agent";
 import { Status } from "../enums/status";
 import { DataProperty } from "../interfaces/endpoints/models";
-import type { ChatModelConfig } from "../interfaces/chatModelConfig";
 import type { Server } from "../servers/server";
+
+/** Pi's chat model config, isolated from its public provider union. */
+type ChatModelConfig = Exclude<
+  ProviderModelConfig,
+  { type: "image" | "classifier" }
+>;
 
 /**
  * Lightweight data carrier for a llama-server model.
