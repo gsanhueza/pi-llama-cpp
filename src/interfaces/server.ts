@@ -85,7 +85,7 @@ export interface ServerOptions {
 }
 
 /**
- * Result of the shared health/auth/props probe ({@link Server.probe}).
+ * Result of the shared health/auth/props probe ({@link Probe.probe}).
  *
  * `models`/`props` are the parsed endpoint bodies, set only when the probe
  * reaches `READY`: `models` is always the `/v1/models` payload then, while

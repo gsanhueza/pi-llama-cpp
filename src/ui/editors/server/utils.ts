@@ -1,5 +1,5 @@
 import { ApiClient } from "../../../api/client";
-import { Server } from "../../../servers/server";
+import { Probe } from "../../../servers/probe";
 import { ServerStatus } from "../../../enums/serverStatus";
 import type { LlamaServer } from "../../../interfaces/settings";
 import { ServerIds } from "../../../utils/serverIds";
@@ -24,7 +24,7 @@ export class ServerDisplay {
   /**
    * Checks the health of a server and returns the corresponding emoji.
    *
-   * Delegates the probe/classification to `Server.check` — this wrapper
+   * Delegates the probe/classification to `Probe.check` — this wrapper
    * only maps the status to its icon.
    *
    * @param client ApiClient configured with the server URL and auth key
@@ -35,7 +35,7 @@ export class ServerDisplay {
     client: ApiClient,
     timeout: number,
   ): Promise<string> {
-    return SERVER_STATUS_ICONS[await Server.check(client, timeout)];
+    return SERVER_STATUS_ICONS[await Probe.check(client, timeout)];
   }
 }
 

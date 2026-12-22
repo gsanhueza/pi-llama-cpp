@@ -4,6 +4,7 @@ import { Mode } from "../enums/mode";
 import { Status } from "../enums/status";
 import { RunningEndpoint } from "../interfaces/endpoints/running";
 import { Model } from "../models/model";
+import { Probe } from "./probe";
 import { Server } from "./server";
 
 /**
@@ -119,7 +120,7 @@ export class LlamaSwapServer extends Server {
         RequestPolicy.Raw,
       );
     } catch (err) {
-      if (Server.isTimeout(err)) {
+      if (Probe.isTimeout(err)) {
         throw this.timeoutError("loading", timeout, modelId);
       }
       throw new Error(`Model loading failed: ${modelId}`);

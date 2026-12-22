@@ -1,7 +1,7 @@
 import type { SettingsList, TUI } from "@earendil-works/pi-tui";
 import type { LlamaServer } from "../../interfaces/settings";
 import { ApiClient } from "../../api/client";
-import { Server } from "../../servers/server";
+import { Probe } from "../../servers/probe";
 import { ServerStatus } from "../../enums/serverStatus";
 import { ServerIds } from "../../utils/serverIds";
 import { authRequiredMessage } from "../notifyMessages";
@@ -180,7 +180,7 @@ export class ServersController extends BaseListController {
     });
 
     if (
-      (await Server.check(client, serverTimeout)) === ServerStatus.UNAUTHORIZED
+      (await Probe.check(client, serverTimeout)) === ServerStatus.UNAUTHORIZED
     ) {
       ui.notify(
         authRequiredMessage(

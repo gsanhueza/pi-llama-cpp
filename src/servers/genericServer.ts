@@ -1,5 +1,6 @@
 import { Mode } from "../enums/mode";
 import { Status } from "../enums/status";
+import { Probe } from "./probe";
 import { Server } from "./server";
 
 /**
@@ -54,7 +55,7 @@ export class GenericServer extends Server {
     try {
       const { data } = await this.fetchModels();
       const model = data.find((d) => d.id === modelId);
-      return Server.resolveInputModalities(
+      return Probe.resolveInputModalities(
         model?.architecture?.input_modalities,
       );
     } catch {

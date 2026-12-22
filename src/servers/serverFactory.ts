@@ -9,6 +9,7 @@ import { ServerStatus } from "../enums/serverStatus";
 import { LegacyServer } from "../servers/legacyServer";
 import { LlamaSwapServer } from "../servers/llamaSwapServer";
 import { RouterServer } from "../servers/routerServer";
+import { Probe } from "./probe";
 import { Server } from "./server";
 import { GenericServer } from "./genericServer";
 import { SingleServer } from "./singleServer";
@@ -77,9 +78,9 @@ export class ServerFactory {
         ),
     });
 
-    // Health + auth + props, with one shared auth policy (Server.probe):
+    // Health + auth + props, with one shared auth policy (Probe.probe):
     // a 401 on either probe rejects the server outright.
-    const { status, models, props } = await Server.probe(apiClient, timeout);
+    const { status, models, props } = await Probe.probe(apiClient, timeout);
     if (status !== ServerStatus.READY) {
       return { server: null, status };
     }

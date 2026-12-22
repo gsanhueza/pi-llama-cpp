@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { API_KEY_PLACEHOLDER } from "../../src/constants";
 import { Server } from "../../src/servers/server";
+import { ModelFilter } from "../../src/servers/modelFilter";
+import { Probe } from "../../src/servers/probe";
 import { createMockServer } from "../mocks/server";
 import type { CreateMockServerOptions } from "../mocks/server";
 import { createRpcFetch } from "../mocks/rpc";
@@ -274,29 +276,29 @@ describe("Server isReasoning", () => {
   });
 });
 
-// ── Base class: isTimeout ──
+// ── Probe.isTimeout ──
 
-describe("Server.isTimeout", () => {
+describe("Probe.isTimeout", () => {
   it("should return true for TimeoutError", () => {
     const err = new Error("timeout");
     err.name = "TimeoutError";
-    expect(Server.isTimeout(err)).toBe(true);
+    expect(Probe.isTimeout(err)).toBe(true);
   });
 
   it("should return true for AbortError", () => {
     const err = new Error("abort");
     err.name = "AbortError";
-    expect(Server.isTimeout(err)).toBe(true);
+    expect(Probe.isTimeout(err)).toBe(true);
   });
 
   it("should return false for other errors", () => {
-    expect(Server.isTimeout(new Error("other"))).toBe(false);
+    expect(Probe.isTimeout(new Error("other"))).toBe(false);
   });
 
   it("should return false for non-Error values", () => {
-    expect(Server.isTimeout("string")).toBe(false);
-    expect(Server.isTimeout(null)).toBe(false);
-    expect(Server.isTimeout(undefined)).toBe(false);
+    expect(Probe.isTimeout("string")).toBe(false);
+    expect(Probe.isTimeout(null)).toBe(false);
+    expect(Probe.isTimeout(undefined)).toBe(false);
   });
 });
 
@@ -442,53 +444,53 @@ describe("Server initialize", () => {
   });
 });
 
-describe("Server.applyModelFilter", () => {
+describe("ModelFilter.applyModelFilter", () => {
   const reported = ["m1", "m2", "m3"];
 
   it("should keep everything when the filter is absent", () => {
-    expect(Server.applyModelFilter(reported, undefined)).toEqual({
+    expect(ModelFilter.applyModelFilter(reported, undefined)).toEqual({
       kept: reported,
       warnings: [],
     });
   });
 
   it("should keep zero models for an empty filter", () => {
-    expect(Server.applyModelFilter(reported, [])).toEqual({
+    expect(ModelFilter.applyModelFilter(reported, [])).toEqual({
       kept: [],
       warnings: [],
     });
   });
 
   it("should treat plain entries as an allowlist", () => {
-    expect(Server.applyModelFilter(reported, ["m1", "m3"])).toEqual({
+    expect(ModelFilter.applyModelFilter(reported, ["m1", "m3"])).toEqual({
       kept: ["m1", "m3"],
       warnings: [],
     });
   });
 
   it("should treat only-minus entries as a blocklist", () => {
-    expect(Server.applyModelFilter(reported, ["-m2"])).toEqual({
+    expect(ModelFilter.applyModelFilter(reported, ["-m2"])).toEqual({
       kept: ["m1", "m3"],
       warnings: [],
     });
   });
 
   it("should let plain entries replace the base before modifiers apply", () => {
-    expect(Server.applyModelFilter(reported, ["m1", "-m2"])).toEqual({
+    expect(ModelFilter.applyModelFilter(reported, ["m1", "-m2"])).toEqual({
       kept: ["m1"],
       warnings: [],
     });
   });
 
   it("should apply modifiers in order", () => {
-    expect(Server.applyModelFilter(reported, ["-m1", "-m2"])).toEqual({
+    expect(ModelFilter.applyModelFilter(reported, ["-m1", "-m2"])).toEqual({
       kept: ["m3"],
       warnings: [],
     });
   });
 
   it("should warn on unmatched entries but keep zero models for an unmatched allowlist", () => {
-    const { kept, warnings } = Server.applyModelFilter(reported, ["typo"]);
+    const { kept, warnings } = ModelFilter.applyModelFilter(reported, ["typo"]);
     expect(kept).toEqual([]);
     expect(warnings).toEqual([
       "[pi-llama-cpp]\nIgnoring models entry 'typo' (matches no reported model)",
@@ -496,7 +498,7 @@ describe("Server.applyModelFilter", () => {
   });
 
   it("should warn on unmatched -name entries without touching the rest", () => {
-    expect(Server.applyModelFilter(reported, ["-nope"])).toEqual({
+    expect(ModelFilter.applyModelFilter(reported, ["-nope"])).toEqual({
       kept: reported,
       warnings: [
         "[pi-llama-cpp]\nIgnoring models entry '-nope' (matches no reported model)",
@@ -506,7 +508,7 @@ describe("Server.applyModelFilter", () => {
 
   it("should fail soft on +name and non-string entries", () => {
     for (const entries of [["+m1"], ["m1", 42], "not-an-array"]) {
-      expect(Server.applyModelFilter(reported, entries as never)).toEqual({
+      expect(ModelFilter.applyModelFilter(reported, entries as never)).toEqual({
         kept: reported,
         warnings: [
           `[pi-llama-cpp]\nIgnoring invalid models filter (takes plain names or -name entries): ${JSON.stringify(entries)}`,
@@ -516,7 +518,7 @@ describe("Server.applyModelFilter", () => {
   });
 
   it("should deduplicate kept models", () => {
-    expect(Server.applyModelFilter(reported, ["m1", "m1"])).toEqual({
+    expect(ModelFilter.applyModelFilter(reported, ["m1", "m1"])).toEqual({
       kept: ["m1"],
       warnings: [],
     });
