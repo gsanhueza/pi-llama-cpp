@@ -292,6 +292,41 @@ describe("RouterServer", () => {
       expect(ctx).toBe(FALLBACK_CTX);
     });
 
+    it("should use context_length when --ctx-size is 0", async () => {
+      const { server } = createServer();
+      server.getModelStatus = vi.fn().mockResolvedValue(Status.UNLOADED);
+      mockRpc.mockResolvedValueOnce({
+        data: [
+          {
+            id: "test-model",
+            context_length: 131072,
+            status: { args: ["--model", "gguf", "--ctx-size", "0"] },
+          },
+        ],
+      });
+
+      const ctx = await server.getContextSize("test-model");
+
+      expect(ctx).toBe(131072);
+    });
+
+    it("should fall back to FALLBACK_CTX when --ctx-size is 0 and context_length is absent", async () => {
+      const { server } = createServer();
+      server.getModelStatus = vi.fn().mockResolvedValue(Status.UNLOADED);
+      mockRpc.mockResolvedValueOnce({
+        data: [
+          {
+            id: "test-model",
+            status: { args: ["--model", "gguf", "--ctx-size", "0"] },
+          },
+        ],
+      });
+
+      const ctx = await server.getContextSize("test-model");
+
+      expect(ctx).toBe(FALLBACK_CTX);
+    });
+
     it("should fall back to --fit-ctx when --ctx-size is NaN", async () => {
       const { server } = createServer();
       server.getModelStatus = vi.fn().mockResolvedValue(Status.UNLOADED);

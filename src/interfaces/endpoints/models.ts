@@ -42,7 +42,7 @@ export interface DataProperty {
   architecture?: ArchitectureProperty;
   source?: string;
   can_remove?: boolean;
-  need_download?: boolean;
+  context_length?: number;
   meta?: MetaProperty;
 }
 

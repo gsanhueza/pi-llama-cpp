@@ -117,7 +117,9 @@ export class RouterServer extends LlamaCppServer {
 
   /**
    * Resolves context size from meta when loaded, or from CLI args
-   * (--ctx-size, --fit-ctx) when unloaded.
+   * (--ctx-size, --fit-ctx) when unloaded. Zero or unparsable values
+   * fall through to the model's advertised context_length, then the
+   * fallback context size.
    *
    * @param modelId — The model ID.
    * @returns The resolved context size.
@@ -142,19 +144,25 @@ export class RouterServer extends LlamaCppServer {
       const { data } = await this.fetchModels();
       const model = data.find((m) => m.id === modelId);
       const args = model?.status?.args;
-      if (!args) return this.fallbackCtx();
 
-      const ctxIdx = args.indexOf("--ctx-size");
-      if (ctxIdx !== -1 && args.length > ctxIdx + 1) {
-        const parsed = parseInt(args[ctxIdx + 1], 10);
-        if (!isNaN(parsed)) return parsed;
+      if (args) {
+        const ctxIdx = args.indexOf("--ctx-size");
+        if (ctxIdx !== -1 && args.length > ctxIdx + 1) {
+          const parsed = parseInt(args[ctxIdx + 1], 10);
+          // 0 means "use the model's context size" to llama.cpp, not zero
+          if (!isNaN(parsed) && parsed > 0) return parsed;
+        }
+
+        const fitIdx = args.indexOf("--fit-ctx");
+        if (fitIdx !== -1 && args.length > fitIdx + 1) {
+          const parsed = parseInt(args[fitIdx + 1], 10);
+          if (!isNaN(parsed) && parsed > 0) return parsed;
+        }
       }
 
-      const fitIdx = args.indexOf("--fit-ctx");
-      if (fitIdx !== -1 && args.length > fitIdx + 1) {
-        const parsed = parseInt(args[fitIdx + 1], 10);
-        if (!isNaN(parsed)) return parsed;
-      }
+      // no usable CLI value (absent, NaN, or 0): use the model's
+      // advertised trained context before degrading to the fallback
+      if (model?.context_length) return model.context_length;
 
       return this.fallbackCtx();
     } catch {

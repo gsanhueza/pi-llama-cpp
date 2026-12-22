@@ -72,7 +72,7 @@ The extension supports the following server configurations. It auto-detects the 
 Use this when your server runs multiple models via `--models-preset`. This is the default and most feature-rich mode.
 
 - **Setup:** `llama-server --models-preset path/to/presets.ini ...`
-- **Context size:** When loaded, reads `meta.n_ctx` from `/v1/models`; when not loaded, reads `--ctx-size` and/or `--fit-ctx` from server arguments (or presets.ini)
+- **Context size:** When loaded, reads `meta.n_ctx` from `/v1/models`; when not loaded, reads `--ctx-size` and/or `--fit-ctx` from server arguments (or presets.ini) — a value of `0` (llama.cpp's "use the model's context") falls back to the model's advertised `context_length`, then `fallbackContextSize`
 - **Features:** Full model lifecycle management — load, unload, switch
 - **`/models unload`:** Supported — unloads all loaded models of this server
 
