@@ -13,7 +13,7 @@ import { Probe } from "./probe";
 import { Server } from "./server";
 import { GenericServer } from "./genericServer";
 import { SingleServer } from "./singleServer";
-import { detectMode } from "../utils/detectMode";
+import { detectMode } from "./detectMode";
 
 /**
  * Result of creating a server, including its readiness status.

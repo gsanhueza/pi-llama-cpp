@@ -8,7 +8,7 @@ import type {
   LlamaSwapPropsError,
   PropsEndpoint,
 } from "../../src/interfaces/endpoints/props";
-import { detectMode } from "../../src/utils/detectMode";
+import { detectMode } from "../../src/servers/detectMode";
 
 const routerProps: PropsEndpoint = {
   role: "router",
