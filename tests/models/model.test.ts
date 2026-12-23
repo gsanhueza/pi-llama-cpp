@@ -273,6 +273,50 @@ describe("Model (facade)", () => {
       expect(model.isDecisionModel).toBe(false);
       expect(model.isDecisionOnly).toBe(false);
     });
+
+    it("uses the outputModalities override when the server reports nothing", () => {
+      const server = createMockServer({
+        options: {
+          overrides: {
+            "test-model": { outputModalities: ["text", "decisions"] },
+          },
+        },
+      });
+      const model = new Model(
+        {
+          id: "test-model",
+          aliases: ["test-alias"],
+          tags: [],
+          object: "model",
+          owned_by: "test",
+          created: Date.now(),
+        },
+        server,
+      );
+      expect(model.isDecisionModel).toBe(true);
+      expect(model.isDecisionOnly).toBe(false);
+    });
+
+    it("outputModalities override fully replaces detection", () => {
+      const server = createMockServer({
+        options: {
+          overrides: { "test-model": { outputModalities: ["text"] } },
+        },
+      });
+      const model = new Model(
+        {
+          id: "test-model",
+          aliases: ["test-alias"],
+          tags: [],
+          object: "model",
+          owned_by: "test",
+          created: Date.now(),
+          ...decisionOnly,
+        },
+        server,
+      );
+      expect(model.isDecisionModel).toBe(false);
+    });
   });
 
   describe("toClassifierConfig", () => {

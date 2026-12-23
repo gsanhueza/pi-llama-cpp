@@ -458,9 +458,10 @@ When browsing models via the `/models` command, you can:
 llama.cpp ≥ 0.6.0 reports **decision (classifier) models** in `/v1/models` via `architecture.output_modalities` containing `"decisions"`. The extension registers these with Pi so codemode and extension scripts can classify structured state through them — llama.cpp serves the decisions natively via its `/v1/systemone` endpoint.
 
 - **Zero cost by default**, context window like any other model; `cost` and `capabilities` overrides apply exactly as to chat models (see [Model Overrides](#model-overrides)).
+- **Undetected decision models:** if your server can serve decisions but doesn't report `architecture.output_modalities` (e.g. a generic server), declare it with an `outputModalities: ["text", "decisions"]` override (see [Model Overrides](#model-overrides)). The override only fixes detection — the server must actually serve decisions via `/v1/systemone` for classification to work.
 - **Decision-only models** (no `"text"` in their output modalities) are hidden from the `/models` selection menu — they cannot generate text, so there is nothing to switch to — but remain in the Info / Unload / Reload menus. They never appear in `/model` or `--list-models`, since Pi does not list classifiers there.
 - **Usage (codemode):** `const classifiers = await models.getAvailableOfType("classifier")`, then `await models.classify(model, { state, questions })`.
-- **llama-swap** can't detect that a model is a classifier until it's loaded, but you can add `capabilities: out: [decisions]` to llama-swap's YAML config to have it available before loading the model.
+- **llama-swap** can't detect that a model is a classifier until it's loaded, but you can add `capabilities: out: [decisions]` to llama-swap's YAML config to have it available before loading the model. Alternatively, set an `outputModalities` override in this extension.
 - Servers older than the decision support report `"text"` or no `architecture` block and behave exactly as before.
 
 ### Thinking Budgets
@@ -515,7 +516,7 @@ This sends a `reasoning_end` control request to the server, which immediately sw
 
 A locally-run `llama.cpp` server is free, but you can simulate costs for budgeting, experimentation, or comparison purposes — and fine-tune what the extension reports about each model.
 
-This extension supports **per-model, per-server configuration** via the `overrides` key inside each server entry of `llamaSettings.servers`. Each entry can override the model's `name`, `cost`, `capabilities`, `reasoning`, `contextSize`, `maxTokens`, and `compat`, regardless of what the server reports.
+This extension supports **per-model, per-server configuration** via the `overrides` key inside each server entry of `llamaSettings.servers`. Each entry can override the model's `name`, `cost`, `capabilities`, `outputModalities`, `reasoning`, `contextSize`, `maxTokens`, and `compat`, regardless of what the server reports.
 
 Add overrides to your server configuration:
 
@@ -599,16 +600,17 @@ In the override editor, entering `0` (or leaving a field empty) removes the fiel
 
 #### Other Fields
 
-| Field                           | Type             | Description                                                                                      |
-| ------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------ |
-| `name`                          | string           | Override the model's display name. Falls back to the first alias (or the model ID) when absent.  |
-| `capabilities`                  | array of strings | Pi capabilities for the model (`"text"`, `"image"`). Fully replaces the detected capabilities.   |
-| `reasoning`                     | boolean          | Whether the model is a reasoning model. Defaults to `true` when absent.                          |
-| `contextSize`                   | number           | Override the model's context size in tokens. Falls back to autodetection when absent or `0`.     |
-| `maxTokens`                     | number           | Override max generation tokens. Falls back to context size when absent or `0`.                   |
-| `compat`                        | object           | OpenAI-compatible provider compatibility settings (see below).                                   |
-| `samplingParams`                | object           | Sampling parameters sent with every request (see below).                                         |
-| `samplingParamsByThinkingLevel` | object           | Sampling parameters keyed by thinking level; merged with `samplingParams` per level (see below). |
+| Field                           | Type     | Description                                                                                      |
+| ------------------------------- | -------- | ------------------------------------------------------------------------------------------------ |
+| `name`                          | string   | Override the model's display name. Falls back to the first alias (or the model ID) when absent.  |
+| `capabilities`                  | string[] | Override the input capabilities of the model (e.g.: `"text"`, `"image"`).                        |
+| `outputModalities`              | string[] | Override the output modalities of the model (e.g.: `"text"`, `"decisions"`).                     |
+| `reasoning`                     | boolean  | Whether the model is a reasoning model. Defaults to `true` when absent.                          |
+| `contextSize`                   | number   | Override the model's context size in tokens. Falls back to autodetection when absent or `0`.     |
+| `maxTokens`                     | number   | Override max generation tokens. Falls back to context size when absent or `0`.                   |
+| `compat`                        | object   | OpenAI-compatible provider compatibility settings (see below).                                   |
+| `samplingParams`                | object   | Sampling parameters sent with every request (see below).                                         |
+| `samplingParamsByThinkingLevel` | object   | Sampling parameters keyed by thinking level; merged with `samplingParams` per level (see below). |
 
 #### Compatibility (`compat`)
 

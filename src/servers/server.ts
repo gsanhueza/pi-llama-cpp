@@ -223,7 +223,8 @@ export abstract class Server {
    * @returns The output modalities, or an empty list when undeclared.
    */
   getOutputModalities(model: Model): ("text" | "decisions")[] {
-    return model.data.architecture?.output_modalities ?? [];
+    const overridden = this.findOverrideForModel(model.id)?.outputModalities;
+    return overridden ?? model.data.architecture?.output_modalities ?? [];
   }
 
   /**

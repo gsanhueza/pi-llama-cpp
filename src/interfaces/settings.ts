@@ -28,6 +28,13 @@ export interface ModelOverride {
    */
   capabilities?: ("text" | "image")[];
   /**
+   * Output modalities of the model. When present, **fully replaces** the
+   * modalities detected from the server's `architecture.output_modalities`
+   * (no merging). Declare `"decisions"` here when the server can serve
+   * decisions but does not report them.
+   */
+  outputModalities?: ("text" | "decisions")[];
+  /**
    * Whether the model is a reasoning model. When absent, defaults to `true`.
    */
   reasoning?: boolean;

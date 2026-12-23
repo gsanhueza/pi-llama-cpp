@@ -87,6 +87,10 @@ export const FIELDS = {
     label: "Capabilities",
     description: "Model capabilities (replaces detected)",
   },
+  outputModalities: {
+    label: "Output modalities",
+    description: "Output modalities (replaces detected)",
+  },
   reasoning: {
     label: "Reasoning",
     description: "Is this a reasoning model? (default = true)",

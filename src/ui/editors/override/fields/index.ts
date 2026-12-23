@@ -3,6 +3,7 @@ import type { ModelOverride } from "../../../../interfaces/settings";
 import { FIELDS } from "../../../strings";
 import { OverrideField } from "./base";
 import { CapabilitiesField } from "./capabilities";
+import { OutputModalitiesField } from "./outputModalities";
 import { CostField } from "./cost";
 import { PatternField } from "./pattern";
 import { ReasoningField } from "./reasoning";
@@ -41,6 +42,7 @@ export class OverrideFields {
       ([key, field, term]) => new CostField(`cost.${key}`, key, field, term),
     ),
     new CapabilitiesField(),
+    new OutputModalitiesField(),
     new ReasoningField(),
     new IntField(null, "contextSize", FIELDS.contextSize),
     new IntField(null, "maxTokens", FIELDS.maxTokens),
