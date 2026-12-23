@@ -1,12 +1,13 @@
 {
   "name": "pi-llama-cpp",
-  "version": "0.26.0",
+  "version": "0.27.0",
   "description": "Pi extension for llama.cpp integration. Supports multiple router/single/legacy/llama-swap servers.",
   "keywords": [
     "pi",
     "pi-package",
     "pi-extension",
-    "llama-cpp"
+    "llama-cpp",
+    "llama-swap"
   ],
   "type": "module",
   "files": [
