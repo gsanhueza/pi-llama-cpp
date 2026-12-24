@@ -1,4 +1,5 @@
 import { getAgentDir } from "@earendil-works/pi-coding-agent";
+import type { ModelThinkingLevel } from "@earendil-works/pi-ai";
 import { PROVIDER_NAME } from "../constants";
 import { join } from "node:path";
 
@@ -151,6 +152,26 @@ export const loadingModelProgress = (
  */
 export const modelReady = (name: string): string =>
   logInfo(`Model ${name} ready`);
+
+/**
+ * Generates an info message when the requested thinking level is not
+ * supported by the model and a closer one is sent instead.
+ *
+ * @param name The name of the model in use.
+ * @param requested The level Pi requested.
+ * @param effective The supported level actually sent.
+ */
+export const clampedThinkingLevel = (
+  name: string,
+  requested: ModelThinkingLevel,
+  effective: ModelThinkingLevel,
+): string => {
+  const message = [
+    `Thinking level "${requested}" is not supported by '${name}' — using "${effective}".`,
+    "Run `/thinking` to check the supported levels for this model.",
+  ].join("\n");
+  return logInfo(message);
+};
 
 /**
  * Generates an info message when all provider models start unloading.

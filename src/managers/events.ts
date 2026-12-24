@@ -15,6 +15,7 @@ import {
   loadingModelPolling,
   loadingModelProgress,
   modelReady,
+  clampedThinkingLevel,
 } from "../ui/notifyMessages";
 
 import { Status } from "../enums/status";
@@ -27,6 +28,9 @@ import { InflightTracker } from "./inflightTracker";
 export class EventManager {
   /** Per-load stop fns; invoked when a session switch will proceed. */
   private readonly loadCleanups = new Set<() => void>();
+
+  /** Dedupe keys for clamp notices — one per model + level pair. */
+  private readonly clampNotices = new Set<string>();
 
   constructor(
     private readonly serverManager: ServerManager,
@@ -232,6 +236,24 @@ export class EventManager {
     // Clamp to the levels the model's chat template supports — llama-server
     // rejects unsupported efforts with a 400 (e.g. "medium" on Qwen4).
     const level = await serverModel.clampThinkingLevel(requestedLevel);
+
+    // Tell the user once per model + level pair that the clamp changed
+    // something; the request itself proceeds silently.
+    if (level !== requestedLevel) {
+      const key = `${serverModel.id}:${requestedLevel}->${level}`;
+      if (!this.clampNotices.has(key)) {
+        this.clampNotices.add(key);
+        try {
+          ctx.ui.notify(
+            clampedThinkingLevel(serverModel.name, requestedLevel, level),
+            "info",
+          );
+        } catch {
+          /* stale ctx — session switched mid-request */
+        }
+      }
+    }
+
     const budgets = this.settings.resolveThinkingBudgets();
     const thinking_budget_tokens = budgets[level];
 

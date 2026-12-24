@@ -215,6 +215,64 @@ describe("EventManager.onBeforeProviderRequest", () => {
     });
   });
 
+  describe("clamped level notification", () => {
+    /** Clamps medium→high and low→xhigh; other levels pass through. */
+    const clampMap: Partial<Record<ModelThinkingLevel, ModelThinkingLevel>> = {
+      medium: "high",
+      low: "xhigh",
+    };
+
+    const createClampingServer = () =>
+      createMockServer({
+        models: ["model-a"].map((id) =>
+          createMockModel(id, {
+            clampThinkingLevel: vi.fn(
+              async (level: ModelThinkingLevel) => clampMap[level] ?? level,
+            ),
+          }),
+        ),
+      });
+
+    const callWithLevel = async (
+      eventManager: EventManager,
+      level: ThinkingLevel,
+    ) => {
+      const ctx = createMockCtx(level);
+      await eventManager.onBeforeProviderRequest(
+        createBeforeProviderRequestEvent(createPayload("model-a")),
+        ctx,
+        mockPi,
+      );
+      return ctx;
+    };
+
+    it("notifies once per model + level pair", async () => {
+      const eventManager = createEventManager(createClampingServer());
+
+      const first = await callWithLevel(eventManager, "medium");
+      expect(vi.mocked(first.ui.notify)).toHaveBeenCalledTimes(1);
+      expect(vi.mocked(first.ui.notify)).toHaveBeenCalledWith(
+        expect.stringContaining(`"medium" is not supported by 'model-a'`),
+        "info",
+      );
+
+      // Same pair again — deduped.
+      const second = await callWithLevel(eventManager, "medium");
+      expect(vi.mocked(second.ui.notify)).not.toHaveBeenCalled();
+
+      // Different pair — notifies again.
+      const third = await callWithLevel(eventManager, "low");
+      expect(vi.mocked(third.ui.notify)).toHaveBeenCalledTimes(1);
+    });
+
+    it("does not notify when the requested level is supported", async () => {
+      const eventManager = createEventManager(createClampingServer());
+
+      const ctx = await callWithLevel(eventManager, "high");
+      expect(vi.mocked(ctx.ui.notify)).not.toHaveBeenCalled();
+    });
+  });
+
   describe("non-llama.cpp models", () => {
     it("should return the payload unchanged for unknown models", async () => {
       const server = createMockServer({
