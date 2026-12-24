@@ -29,6 +29,8 @@ export const createMockModel = <T extends Model>(
     load: vi.fn().mockResolvedValue(undefined),
     unload: vi.fn().mockResolvedValue(undefined),
     toProviderConfig: vi.fn().mockResolvedValue({}),
+    // Identity by default — tests that exercise clamping pass an override.
+    clampThinkingLevel: vi.fn(async (level: string) => level),
     getLabel: vi.fn().mockResolvedValue(name),
     getCapabilities: vi
       .fn()

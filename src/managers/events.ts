@@ -222,18 +222,21 @@ export class EventManager {
     await this.autoLoadIfNeeded(serverModel, ctx, pi);
 
     // Retrieve pi's current thinking level, so we can setup a budget
-    const level =
+    const requestedLevel =
       ctx.thinkingLevel ?? this.settings.resolveThinkingLevel() ?? "medium";
+
+    // Non-reasoning model — no reasoning at all.
+    if (requestedLevel === "off" || !serverModel.reasoning)
+      return { ...payload, chat_template_kwargs: { enable_thinking: false } };
+
+    // Clamp to the levels the model's chat template supports — llama-server
+    // rejects unsupported efforts with a 400 (e.g. "medium" on Qwen4).
+    const level = await serverModel.clampThinkingLevel(requestedLevel);
     const budgets = this.settings.resolveThinkingBudgets();
     const thinking_budget_tokens = budgets[level];
 
     // llama.cpp uses the same effort names as Pi (minimal, low, medium, high, xhigh, max).
     const reasoning_effort = level;
-
-    // Setup payload
-    // Non-reasoning model — no reasoning at all.
-    if (level === "off" || !serverModel.reasoning)
-      return { ...payload, chat_template_kwargs: { enable_thinking: false } };
 
     // Reasoning model: arm the budget sampler so /models rush can
     // force-end reasoning mid-stream at any level.

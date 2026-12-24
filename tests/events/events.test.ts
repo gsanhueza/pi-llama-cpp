@@ -188,6 +188,31 @@ describe("EventManager.onBeforeProviderRequest", () => {
       expect(result.temperature).toBe(0.7);
       expect(result.thinking_budget_tokens).toBe(THINKING_BUDGETS.low);
     });
+
+    it("should clamp the requested level to the model's supported levels", async () => {
+      vi.mocked(settingsStub.resolveThinkingLevel).mockReturnValue("medium");
+
+      const server = createMockServer({
+        models: ["model-a"].map((id) =>
+          createMockModel(id, {
+            clampThinkingLevel: vi
+              .fn()
+              .mockResolvedValue("high" as ModelThinkingLevel),
+          }),
+        ),
+      });
+      const eventManager = createEventManager(server);
+
+      const ctx = createMockCtx("medium");
+      const result = (await eventManager.onBeforeProviderRequest(
+        createBeforeProviderRequestEvent(createPayload("model-a")),
+        ctx,
+        mockPi,
+      )) as Record<string, unknown>;
+
+      expect(result.reasoning_effort).toBe("high");
+      expect(result.thinking_budget_tokens).toBe(THINKING_BUDGETS.high);
+    });
   });
 
   describe("non-llama.cpp models", () => {

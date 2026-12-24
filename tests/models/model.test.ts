@@ -2,9 +2,14 @@ import { describe, expect, it, vi } from "vitest";
 import { Status } from "../../src/enums/status";
 import { DataProperty } from "../../src/interfaces/endpoints/models";
 import { Model } from "../../src/models/model";
+import { THINKING_LEVELS } from "../../src/constants";
+import type { SingleServer } from "../../src/servers/singleServer";
 import { createMockServer } from "../mocks/server";
 
-const createModel = (extra: Partial<DataProperty> = {}) =>
+const createModel = (
+  extra: Partial<DataProperty> = {},
+  serverOverrides: Partial<SingleServer> = {},
+) =>
   new Model(
     {
       id: "test-model",
@@ -24,6 +29,7 @@ const createModel = (extra: Partial<DataProperty> = {}) =>
         getContextSize: vi.fn().mockResolvedValue(4096),
         getModelStatus: vi.fn().mockResolvedValue(Status.LOADED),
         getMaxTokens: vi.fn().mockReturnValue(4096),
+        ...serverOverrides,
       },
     }),
   );
@@ -96,6 +102,62 @@ describe("Model (facade)", () => {
         server,
       );
       expect(model.reasoning).toBe(false);
+    });
+  });
+
+  describe("clampThinkingLevel", () => {
+    /** Qwen4-style template: only low, high and xhigh render. */
+    const qwen4Map: Record<string, string | null> = {
+      minimal: null,
+      low: "low",
+      medium: null,
+      high: "high",
+      xhigh: "xhigh",
+      max: null,
+    };
+
+    it("keeps supported levels as-is", async () => {
+      const model = createModel(
+        {},
+        {
+          getThinkingLevelMap: async () => qwen4Map,
+        },
+      );
+      expect(await model.clampThinkingLevel("low")).toBe("low");
+    });
+
+    it("clamps an unsupported level up to the closest supported one", async () => {
+      const model = createModel(
+        {},
+        {
+          getThinkingLevelMap: async () => qwen4Map,
+        },
+      );
+      expect(await model.clampThinkingLevel("medium")).toBe("high");
+    });
+
+    it("falls back down when nothing above is supported", async () => {
+      const map: Record<string, string | null> = {
+        minimal: null,
+        low: "low",
+        medium: null,
+        high: null,
+        xhigh: null,
+        max: null,
+      };
+      const model = createModel({}, { getThinkingLevelMap: async () => map });
+      expect(await model.clampThinkingLevel("xhigh")).toBe("low");
+    });
+
+    it("is a no-op when every level is supported", async () => {
+      const map = Object.fromEntries(THINKING_LEVELS.map((l) => [l, l]));
+      const model = createModel(
+        {},
+        {
+          getThinkingLevelMap: async () => map,
+        },
+      );
+      expect(await model.clampThinkingLevel("medium")).toBe("medium");
     });
   });
 

@@ -1,4 +1,10 @@
-import type { ModelCost } from "@earendil-works/pi-ai";
+import {
+  clampThinkingLevel,
+  type Api,
+  type Model as PiModel,
+  type ModelCost,
+  type ModelThinkingLevel,
+} from "@earendil-works/pi-ai";
 import type { ProviderModelConfig } from "@earendil-works/pi-coding-agent";
 import { Status } from "../enums/status";
 import { DataProperty } from "../interfaces/endpoints/models";
@@ -226,6 +232,25 @@ export class Model {
   /** Thinking level map for the model */
   private async getThinkingLevelMap(): Promise<Record<string, string | null>> {
     return this.server.getThinkingLevelMap(this.id);
+  }
+
+  /**
+   * Clamps a thinking level to the levels the model's chat template supports.
+   * llama-server answers unsupported efforts with a 400 (e.g. "medium" on
+   * Qwen4), so the raw level must never reach the payload.
+   *
+   * @param level — the requested thinking level.
+   * @returns the closest level supported by the model (Pi's clamping policy).
+   */
+  async clampThinkingLevel(
+    level: ModelThinkingLevel,
+  ): Promise<ModelThinkingLevel> {
+    const thinkingLevelMap = await this.getThinkingLevelMap();
+    // Pi's clamp only reads `reasoning` and `thinkingLevelMap`.
+    return clampThinkingLevel(
+      { reasoning: true, thinkingLevelMap } as unknown as PiModel<Api>,
+      level,
+    );
   }
 
   /** Maximum number of tokens the model can generate. */
