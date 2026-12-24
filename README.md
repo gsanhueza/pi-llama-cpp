@@ -103,7 +103,7 @@ Use this when pointing at a running [llama-swap](https://github.com/mostlygeek/l
 - **Features:** Load/unload for local models, switch for peer models
 - **`/models unload`:** Unloads all local models; peer models are skipped
 - **Peer models:** Remote models from other llama-swap instances or bare llama.cpp servers. They show with a 🟣 (unmanaged) status and only support **Switch** (no load/unload), since llama-swap does not manage their lifecycle and does not expose a way to control it.
-- **Thinking levels:** Reads `reasoning_effort_levels` from the model's `metadata` block in llama-swap's `config.yaml` (forwarded as `meta.llamaswap.reasoning_effort_levels` in `/v1/models`). Declared levels are mapped to Pi's thinking levels; absent or empty means all levels are offered. Reading it never triggers a model load.
+- **Thinking levels:** Reads `reasoning_effort_levels` from the model's `metadata` block in llama-swap's `config.yaml` (forwarded as `meta.llamaswap.reasoning_effort_levels` in `/v1/models`), or `meta.llamaswap.reasoning.efforts`, which llama-swap renders from capabilities it auto-discovers from the backend. Levels are mapped to Pi's thinking levels; absent or empty means all levels are offered. Reading it never triggers a model load.
 - **Reasoning flag:** Reads `supports_reasoning` from the same metadata block to decide whether the model reasons (defaults to `true`). When `false`, Pi hides the thinking controls and the extension strips thinking from requests. The `reasoning` override still wins when set.
 
 ### Generic mode
@@ -498,7 +498,7 @@ The extension automatically injects the appropriate `thinking_budget_tokens` int
 
 #### Reasoning Effort
 
-Pi's thinking levels use the same names as llama.cpp's `reasoning_effort` (`minimal`, `low`, `medium`, `high`, `xhigh`, `max`), so the extension passes the level directly as the effort value. The server's `chat_template_caps.reasoning_effort_levels` reports which levels the model's template actually supports — unsupported levels are silently skipped by the UI.
+Pi's thinking levels use the same names as llama.cpp's `reasoning_effort` (`minimal`, `low`, `medium`, `high`, `xhigh`, `max`), so the extension passes the level directly as the effort value. The server's `chat_template_caps.reasoning_effort_levels` reports which levels the model's chat template actually supports — unsupported levels are skipped by the UI. llama-server rejects requests carrying an unsupported effort with a 400, so if the selected level isn't supported (e.g. `medium` set while the template rejects it), the extension clamps to the closest supported level and notifies once.
 
 ### Reasoning Control
 
