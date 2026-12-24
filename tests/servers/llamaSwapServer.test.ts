@@ -314,6 +314,57 @@ describe("LlamaSwapServer", () => {
       });
     });
 
+    it("should map supported levels from meta.llamaswap.reasoning.efforts", async () => {
+      mockRpc.mockResolvedValueOnce({
+        data: [
+          {
+            id: "test-model",
+            meta: {
+              llamaswap: {
+                type: "model",
+                reasoning: { supported: true, efforts: ["low", "high"] },
+              },
+            },
+          },
+        ],
+      });
+
+      const server = createServer();
+      const map = await server.getThinkingLevelMap("test-model");
+
+      expect(map).toEqual({
+        minimal: null,
+        low: "low",
+        medium: null,
+        high: "high",
+        xhigh: null,
+        max: null,
+      });
+    });
+
+    it("should prefer the legacy flat levels over the rendered shape", async () => {
+      mockRpc.mockResolvedValueOnce({
+        data: [
+          {
+            id: "test-model",
+            meta: {
+              llamaswap: {
+                type: "model",
+                reasoning_effort_levels: ["low"],
+                reasoning: { supported: true, efforts: ["high"] },
+              },
+            },
+          },
+        ],
+      });
+
+      const server = createServer();
+      const map = await server.getThinkingLevelMap("test-model");
+
+      expect(map.low).toBe("low");
+      expect(map.high).toBeNull();
+    });
+
     it("should return the default map when reasoning_effort_levels is missing (older llama-swap)", async () => {
       mockRpc.mockResolvedValueOnce({
         data: [{ id: "test-model" }],

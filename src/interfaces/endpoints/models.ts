@@ -76,5 +76,10 @@ interface MetaProperty {
     reasoning_effort_default?: string;
     supports_reasoning?: boolean;
     supports_enable_thinking?: boolean;
+    // Rendered by llama-swap from auto-discovered backend capabilities.
+    reasoning?: {
+      supported?: boolean;
+      efforts?: string[];
+    };
   };
 }

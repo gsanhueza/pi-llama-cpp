@@ -163,12 +163,10 @@ export class LlamaSwapServer extends Server {
   }
 
   /**
-   * Resolves thinking levels from /v1/models meta.llamaswap metadata
-   * (declared per-model in llama-swap's config.yaml). Reading the listing
-   * never triggers model loads — unlike /props, which is why llama-swap
-   * resolves levels from config instead of chat_template_caps. Models on
-   * older llama-swap versions simply omit the field and fall back to the
-   * default map.
+   * Resolves thinking levels from /v1/models meta.llamaswap metadata: the
+   * rendered `reasoning.efforts`, or the legacy flat
+   * `reasoning_effort_levels`. Listing reads never trigger loads; older
+   * llama-swap versions omit both and fall back to the default map.
    *
    * @param modelId — The model ID.
    * @returns The thinking level map, as supported by the model.
@@ -179,7 +177,9 @@ export class LlamaSwapServer extends Server {
     try {
       const { data } = await this.fetchModels();
       const model = data?.find((m) => m.id === modelId);
-      const levels = model?.meta?.llamaswap?.reasoning_effort_levels;
+      const llamaswap = model?.meta?.llamaswap;
+      const levels =
+        llamaswap?.reasoning_effort_levels ?? llamaswap?.reasoning?.efforts;
 
       if (Array.isArray(levels) && levels.length > 0) {
         return Object.fromEntries(
