@@ -567,6 +567,40 @@ describe("EventManager.autoLoadIfNeeded (via onBeforeProviderRequest)", () => {
     );
   });
 
+  it("should auto-load the copy on the request's provider, not the first ID match", async () => {
+    vi.mocked(settingsStub.resolveAutoloadOnMessage).mockResolvedValue(true);
+
+    // Same model ID on two servers — the request targets provider-b.
+    const serverA = createTestServer("http://server-a:8080", [
+      createMockModel("model-a", {
+        serverId: "provider-a",
+        getStatus: vi.fn().mockResolvedValue(Status.UNLOADED),
+        load: vi.fn().mockResolvedValue(undefined),
+      }),
+    ]);
+    const serverB = createTestServer("http://server-b:8080", [
+      createMockModel("model-a", {
+        serverId: "provider-b",
+        getStatus: vi.fn().mockResolvedValue(Status.UNLOADED),
+        load: vi.fn().mockResolvedValue(undefined),
+      }),
+    ]);
+    const eventManager = createEventManager(serverA, serverB);
+    const ctx = {
+      ...createMockCtx(),
+      model: { provider: "provider-b" },
+    } as unknown as ExtensionContext;
+
+    await eventManager.onBeforeProviderRequest(
+      createBeforeProviderRequestEvent(createPayload("model-a")),
+      ctx,
+      mockPi,
+    );
+
+    expect(serverB.models[0].load).toHaveBeenCalled();
+    expect(serverA.models[0].load).not.toHaveBeenCalled();
+  });
+
   it("should not load the model when autoloadOnMessage is false", async () => {
     vi.mocked(settingsStub.resolveAutoloadOnMessage).mockResolvedValue(false);
 

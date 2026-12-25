@@ -215,10 +215,14 @@ export class EventManager {
     const { model } = payload;
     if (!model) return payload;
 
-    // Check if this model belongs to one of our servers
-    const serverModel = this.serverManager.servers
-      .flatMap((s) => s.models)
-      .find((m) => m.id === model);
+    // Check if this model belongs to one of our servers. Match the
+    // provider first — the same model ID can exist on two servers, and
+    // the request is being made through one specific provider.
+    const allModels = this.serverManager.servers.flatMap((s) => s.models);
+    const providerId = ctx.model?.provider;
+    const serverModel =
+      allModels.find((m) => m.id === model && m.serverId === providerId) ??
+      allModels.find((m) => m.id === model);
 
     if (!serverModel) return payload;
 
