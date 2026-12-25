@@ -16,11 +16,7 @@ import { ServerTimeoutSettingsItem } from "./items/serverTimeout";
 import { ShowServerModesSettingsItem } from "./items/showServerModes";
 import { ShowServerUrlsSettingsItem } from "./items/showServerUrls";
 import { SortBySettingsItem } from "./items/sortBy";
-import {
-  LlamaServer,
-  LlamaSettings,
-  ModelOverride,
-} from "../interfaces/settings";
+import type { LlamaServer, LlamaSettings } from "../interfaces/settings";
 import type {
   ServerOptions,
   ServerSettingsResolver,
@@ -79,13 +75,6 @@ export class SettingsReader implements ServerSettingsResolver {
   }
 
   /**
-   * Resolves the server URLs to use (env > servers > legacy > default).
-   */
-  async resolveUrls(): Promise<string[]> {
-    return this.resolveUrlsFrom(await this.getMergedSettings());
-  }
-
-  /**
    * URL resolution (env > servers > legacy > default) from one already-read
    * merged snapshot, so a scan never re-reads settings per step.
    */
@@ -125,20 +114,6 @@ export class SettingsReader implements ServerSettingsResolver {
         }
         return true;
       });
-  }
-
-  /**
-   * Resolves the override map for a given server URL.
-   */
-  async resolveServerOverrides(
-    serverUrl: string,
-  ): Promise<Record<string, ModelOverride>> {
-    const serverConfig = (await this.getLlamaSettings()).servers?.find(
-      // URLs are normalized by `resolveUrls()`; settings entries are raw,
-      // so normalize both sides to match (e.g. trailing slashes)
-      (s: { url: string }) => ServerUrl.normalize(s.url) === serverUrl,
-    );
-    return serverConfig?.overrides ?? {};
   }
 
   /**

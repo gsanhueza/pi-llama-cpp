@@ -521,7 +521,7 @@ describe("resolveServerConfigs", () => {
     expect(await manager.resolvePollingTimeout()).toBe(5);
   });
 
-  it("should fall back to resolveUrls when servers is empty", async () => {
+  it("should fall back to LLAMA_SERVER_URL when servers is empty", async () => {
     process.env.LLAMA_SERVER_URL = "http://env-server:9090";
 
     const result = await manager.resolveServerConfigs();
@@ -579,7 +579,7 @@ describe("resolveServerConfigs", () => {
 
     const result = await manager.resolveServerConfigs();
 
-    // env variable takes precedence via resolveUrls
+    // env variable takes precedence in URL resolution
     expect(result).toHaveLength(1);
     expect(result[0].baseUrl).toBe("http://env:9090");
   });
@@ -872,168 +872,6 @@ describe("setLlamaSettings", () => {
   });
 });
 
-describe("resolveServerOverrides", () => {
-  const mockGetAgentDir = vi.mocked(getAgentDir);
-  const mockGetProjectSettings = vi.mocked(
-    mockSettingsManager.getProjectSettings,
-  );
-  const mockGetGlobalSettings = vi.mocked(
-    mockSettingsManager.getGlobalSettings,
-  );
-
-  afterEach(() => {});
-
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mockGetAgentDir.mockReturnValue("/fake/agent/dir");
-    mockGetProjectSettings.mockReturnValue({});
-    mockGetGlobalSettings.mockReturnValue({});
-    manager = SettingsService.create();
-  });
-
-  it("should return overrides for a server that has them configured", async () => {
-    mockGetProjectSettings.mockReturnValue({
-      llamaSettings: {
-        servers: [
-          {
-            url: defaultBaseUrl(),
-            overrides: {
-              "llama-3-8b": { cost: { input: 0.2, output: 0.6 } },
-              "llama-3-70b": {
-                cost: {
-                  input: 0.1,
-                  output: 0.3,
-                  cacheRead: 0.01,
-                  cacheWrite: 0.02,
-                },
-              },
-            },
-          },
-        ],
-      },
-    });
-
-    const result = await manager.resolveServerOverrides(defaultBaseUrl());
-
-    expect(result).toEqual({
-      "llama-3-8b": { cost: { input: 0.2, output: 0.6 } },
-      "llama-3-70b": {
-        cost: {
-          input: 0.1,
-          output: 0.3,
-          cacheRead: 0.01,
-          cacheWrite: 0.02,
-        },
-      },
-    });
-  });
-
-  it("should return empty object for a server without overrides", async () => {
-    mockGetProjectSettings.mockReturnValue({
-      llamaSettings: {
-        servers: [{ url: defaultBaseUrl() }],
-      },
-    });
-
-    const result = await manager.resolveServerOverrides(defaultBaseUrl());
-
-    expect(result).toEqual({});
-  });
-
-  it("should return empty object when server URL is not in config", async () => {
-    mockGetProjectSettings.mockReturnValue({
-      llamaSettings: {
-        servers: [{ url: "http://127.0.0.1:9090" }],
-      },
-    });
-
-    const result = await manager.resolveServerOverrides(defaultBaseUrl());
-
-    expect(result).toEqual({});
-  });
-
-  it("should use global settings when no project config exists", async () => {
-    mockGetGlobalSettings.mockReturnValue({
-      llamaSettings: {
-        servers: [
-          {
-            url: "http://global:9090",
-            overrides: { "model-a": { cost: { input: 0.5 } } },
-          },
-        ],
-      },
-    });
-
-    const result = await manager.resolveServerOverrides("http://global:9090");
-
-    expect(result).toEqual({ "model-a": { cost: { input: 0.5 } } });
-  });
-
-  it("should prioritize project overrides over global overrides", async () => {
-    mockGetProjectSettings.mockReturnValue({
-      llamaSettings: {
-        servers: [
-          {
-            url: "http://shared:9090",
-            overrides: { "model-b": { cost: { input: 0.1, output: 0.2 } } },
-          },
-        ],
-      },
-    });
-    mockGetGlobalSettings.mockReturnValue({
-      llamaSettings: {
-        servers: [
-          {
-            url: "http://shared:9090",
-            overrides: { "model-b": { cost: { input: 0.5, output: 0.5 } } },
-          },
-        ],
-      },
-    });
-
-    const result = await manager.resolveServerOverrides("http://shared:9090");
-
-    expect(result).toEqual({
-      "model-b": { cost: { input: 0.1, output: 0.2 } },
-    });
-  });
-
-  it("should return empty object when servers list is empty", async () => {
-    mockGetProjectSettings.mockReturnValue({
-      llamaSettings: { servers: [] },
-    });
-
-    const result = await manager.resolveServerOverrides(defaultBaseUrl());
-
-    expect(result).toEqual({});
-  });
-
-  it("should return empty object when llamaSettings is missing", async () => {
-    mockGetProjectSettings.mockReturnValue({});
-
-    const result = await manager.resolveServerOverrides(defaultBaseUrl());
-
-    expect(result).toEqual({});
-  });
-
-  it("should support partial override objects", async () => {
-    mockGetProjectSettings.mockReturnValue({
-      llamaSettings: {
-        servers: [
-          {
-            url: defaultBaseUrl(),
-            overrides: { "partial-model": { cost: { input: 0.1 } } },
-          },
-        ],
-      },
-    });
-
-    const result = await manager.resolveServerOverrides(defaultBaseUrl());
-
-    expect(result).toEqual({ "partial-model": { cost: { input: 0.1 } } });
-  });
-});
-
 describe("Server with overrides", () => {
   it("should store and expose resolved overrides", () => {
     const server = new SingleServer(
@@ -1114,6 +952,27 @@ describe("resolveServerConfigs passes overrides", () => {
       "model-x": { cost: { input: 0.5, output: 1.0 } },
     });
     expect(result[1].overrides).toEqual({});
+  });
+
+  it("should use global settings when no project config exists", async () => {
+    mockGetGlobalSettings.mockReturnValue({
+      llamaSettings: {
+        servers: [
+          {
+            url: "http://global:9090",
+            overrides: { "model-a": { cost: { input: 0.5 } } },
+          },
+        ],
+      },
+    });
+
+    const result = await manager.resolveServerConfigs();
+
+    expect(result).toHaveLength(1);
+    expect(result[0].baseUrl).toBe("http://global:9090");
+    expect(result[0].overrides).toEqual({
+      "model-a": { cost: { input: 0.5 } },
+    });
   });
 
   it("should pass headers from llamaSettings.servers to ServerOptions", async () => {
@@ -1258,98 +1117,6 @@ describe("Server.findOverrideForModel", () => {
   });
 });
 
-describe("resolveUrls", () => {
-  const mockGetAgentDir = vi.mocked(getAgentDir);
-  let savedLlamaServerUrl: string | undefined;
-  const mockGetProjectSettings = vi.mocked(
-    mockSettingsManager.getProjectSettings,
-  );
-  const mockGetGlobalSettings = vi.mocked(
-    mockSettingsManager.getGlobalSettings,
-  );
-  const mockReload = vi.mocked(mockSettingsManager.reload);
-
-  afterEach(() => {
-    // Restore the shell's value; tests that set it must rely on the
-    // beforeEach cleanup below.
-    if (savedLlamaServerUrl !== undefined)
-      process.env.LLAMA_SERVER_URL = savedLlamaServerUrl;
-  });
-
-  beforeEach(() => {
-    savedLlamaServerUrl = process.env.LLAMA_SERVER_URL;
-    delete process.env.LLAMA_SERVER_URL;
-    vi.clearAllMocks();
-    mockGetAgentDir.mockReturnValue("/fake/agent/dir");
-    mockGetProjectSettings.mockReturnValue({});
-    mockGetGlobalSettings.mockReturnValue({});
-    mockReload.mockResolvedValue(undefined);
-    manager = SettingsService.create();
-  });
-
-  it("falls back to default when nothing is configured", async () => {
-    const result = await manager.resolveUrls();
-    expect(result).toEqual([LLAMA_SERVER_URL]);
-  });
-
-  it("prioritizes env variable over all config sources", async () => {
-    process.env.LLAMA_SERVER_URL = "http://env:9090";
-    mockGetProjectSettings.mockReturnValue({
-      llamaSettings: {
-        servers: [{ url: "http://servers:9090" }],
-      },
-    });
-    mockGetGlobalSettings.mockReturnValue({
-      llamaServerUrl: "http://legacy:7070",
-    });
-
-    const result = await manager.resolveUrls();
-    expect(result).toEqual(["http://env:9090"]);
-  });
-
-  it("prioritizes llamaSettings.servers over legacy llamaServerUrl", async () => {
-    mockGetProjectSettings.mockReturnValue({
-      llamaSettings: {
-        servers: [{ url: "http://servers:9090" }],
-      },
-    });
-    mockGetGlobalSettings.mockReturnValue({
-      llamaServerUrl: "http://legacy:7070",
-    });
-
-    const result = await manager.resolveUrls();
-    expect(result).toEqual(["http://servers:9090"]);
-  });
-
-  it("falls back to legacy when servers is empty", async () => {
-    mockGetProjectSettings.mockReturnValue({
-      llamaSettings: {
-        servers: [],
-      },
-    });
-    mockGetGlobalSettings.mockReturnValue({
-      llamaServerUrl: "http://legacy:7070",
-    });
-
-    const result = await manager.resolveUrls();
-    expect(result).toEqual(["http://legacy:7070"]);
-  });
-
-  it("returns empty arrays from settings when values are falsy", async () => {
-    mockGetProjectSettings.mockReturnValue({
-      llamaSettings: {
-        servers: undefined,
-      },
-    });
-    mockGetGlobalSettings.mockReturnValue({
-      llamaServerUrl: undefined,
-    });
-
-    const result = await manager.resolveUrls();
-    expect(result).toEqual([LLAMA_SERVER_URL]);
-  });
-});
-
 describe("URL resolution warnings", () => {
   const mockGetAgentDir = vi.mocked(getAgentDir);
   let savedLlamaServerUrl: string | undefined;
@@ -1382,8 +1149,8 @@ describe("URL resolution warnings", () => {
   it("collects warnings for invalid env URLs", async () => {
     process.env.LLAMA_SERVER_URL = "invalid-url;http://good:9931";
 
-    const result = await manager.resolveUrls();
-    expect(result).toEqual(["http://good:9931"]);
+    const result = await manager.resolveServerConfigs();
+    expect(result.map((c) => c.baseUrl)).toEqual(["http://good:9931"]);
     expect(manager.takeWarnings()).toEqual([
       "[pi-llama-cpp]\nIgnoring invalid server URL 'invalid-url' (needs http(s)://)",
     ]);
@@ -1396,8 +1163,8 @@ describe("URL resolution warnings", () => {
       },
     });
 
-    const result = await manager.resolveUrls();
-    expect(result).toEqual(["http://good:9931"]);
+    const result = await manager.resolveServerConfigs();
+    expect(result.map((c) => c.baseUrl)).toEqual(["http://good:9931"]);
     expect(manager.takeWarnings()).toEqual([
       "[pi-llama-cpp]\nIgnoring invalid server URL 'bad-url' (needs http(s)://)",
     ]);
@@ -1406,7 +1173,7 @@ describe("URL resolution warnings", () => {
   it("clears warnings after takeWarnings()", async () => {
     process.env.LLAMA_SERVER_URL = "bad;http://good:9931";
 
-    await manager.resolveUrls();
+    await manager.resolveServerConfigs();
     expect(manager.takeWarnings()).toHaveLength(1);
     expect(manager.takeWarnings()).toEqual([]);
   });
@@ -1611,8 +1378,8 @@ describe("parseUrls edge cases", () => {
       },
     });
 
-    const result = await manager.resolveUrls();
-    expect(result).toEqual(["http://good:9931"]);
+    const result = await manager.resolveServerConfigs();
+    expect(result.map((c) => c.baseUrl)).toEqual(["http://good:9931"]);
   });
 
   it("should skip empty URL segments from consecutive semicolons", async () => {
@@ -1622,8 +1389,11 @@ describe("parseUrls edge cases", () => {
       },
     });
 
-    const result = await manager.resolveUrls();
-    expect(result).toEqual(["http://good:9931", "http://also-good:8080"]);
+    const result = await manager.resolveServerConfigs();
+    expect(result.map((c) => c.baseUrl)).toEqual([
+      "http://good:9931",
+      "http://also-good:8080",
+    ]);
   });
 });
 

@@ -3,11 +3,7 @@ import { getAgentDir, SettingsManager } from "@earendil-works/pi-coding-agent";
 import { join } from "node:path";
 import type { SortBy } from "../interfaces/sortBy";
 import type { ServerOptions } from "../interfaces/server";
-import type {
-  LlamaServer,
-  LlamaSettings,
-  ModelOverride,
-} from "../interfaces/settings";
+import type { LlamaServer, LlamaSettings } from "../interfaces/settings";
 import { CredentialResolver } from "../utils/credentialResolver";
 import { ShellResolver } from "../utils/shellResolver";
 import { SettingsStore } from "./store";
@@ -65,20 +61,6 @@ export class SettingsService {
    */
   async getLlamaServers(): Promise<LlamaServer[]> {
     return this.reader.getLlamaServers();
-  }
-
-  /**
-   * Resolves the server URLs to use (env > servers > legacy > default).
-   */
-  async resolveUrls(): Promise<string[]> {
-    return this.reader.resolveUrls();
-  }
-
-  /**
-   * Resolves the override map for a given server URL.
-   */
-  async resolveServerOverrides(serverUrl: string): Promise<ModelOverride> {
-    return this.reader.resolveServerOverrides(serverUrl);
   }
 
   /**
