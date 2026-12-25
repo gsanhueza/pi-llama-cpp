@@ -11,6 +11,7 @@ import { Model } from "../models/model";
 import {
   authRequiredMessage,
   duplicateUrlWarning,
+  duplicateIdWarning,
   timeoutMessage,
   providerUnreachable,
 } from "../ui/notifyMessages";
@@ -254,7 +255,13 @@ export class ServerManager {
         continue;
       }
 
-      if (seenIds.has(server.providerId)) continue;
+      if (seenIds.has(server.providerId)) {
+        // Duplicate URL-derived IDs are impossible (they embed the URL);
+        // this can only come from a repeated custom `id` in settings.
+        if (options.customId)
+          warnings.push(duplicateIdWarning(options.customId));
+        continue;
+      }
       seenIds.add(server.providerId);
       candidates.push(server);
     }

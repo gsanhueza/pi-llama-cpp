@@ -634,6 +634,37 @@ describe("ServerManager", () => {
     });
   });
 
+  describe("duplicate custom id warning", () => {
+    it("should warn and skip the later server when two share a custom id", async () => {
+      const mockModel = createMockModel("test-model", {
+        toProviderConfig: vi.fn().mockResolvedValue({ id: "test-model" }),
+      });
+      const manager = new ServerManager(
+        settingsStub,
+        createSeededServerFactory({
+          "http://127.0.0.1:9931": [mockModel],
+          "http://127.0.0.1:8081": [mockModel],
+        }),
+      );
+      vi.mocked(settingsStub.resolveServerConfigs).mockResolvedValue([
+        configOf("http://127.0.0.1:9931", { customId: "local" }),
+        configOf("http://127.0.0.1:8081", { customId: "local" }),
+      ]);
+
+      await manager.update(mockPi);
+
+      expect(manager.getWarnings()).toContain(
+        "[pi-llama-cpp]\nDuplicate server id 'local' — skipping the later entry",
+      );
+      // Still deduped: only the first server is registered.
+      expect(mockPi.registerProvider).toHaveBeenCalledTimes(1);
+      expect(mockPi.registerProvider).toHaveBeenCalledWith(
+        "local",
+        expect.objectContaining({ baseUrl: "http://127.0.0.1:9931/v1" }),
+      );
+    });
+  });
+
   describe("UNAUTHORIZED status", () => {
     it("should register an empty-provider and add a warning", async () => {
       const manager = new ServerManager(settingsStub, {

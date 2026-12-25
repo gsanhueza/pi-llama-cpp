@@ -83,6 +83,14 @@ export const duplicateUrlWarning = (url: string): string =>
   warnUser(`Duplicate server URL '${url}' — skipping`);
 
 /**
+ * Generates a warning when two servers share a custom `id` at initialization.
+ *
+ * @param id The duplicate custom ID.
+ */
+export const duplicateIdWarning = (id: string): string =>
+  warnUser(`Duplicate server id '${id}' — skipping the later entry`);
+
+/**
  * Generates a warning when a subcommand requires TUI mode.
  *
  * @param label The label of the subcommand (e.g. "settings", "servers").
