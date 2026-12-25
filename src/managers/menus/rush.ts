@@ -5,7 +5,6 @@ import {
   skipThinkingFail,
   skipThinkingSuccess,
 } from "../../ui/notifyMessages";
-import { API_KEY_PLACEHOLDER } from "../../constants";
 import type { SettingsService } from "../../settings/settings";
 import { ServerIds } from "../../utils/serverIds";
 import type { CompletionInfo, CompletionTracker } from "../completionTracker";
@@ -48,14 +47,14 @@ export class RushMenu extends BaseMenu {
   private async rushModel(
     track: CompletionInfo,
   ): Promise<{ success: boolean; message?: string }> {
-    // Same fallback rule as ServerIds.resolveKey: while the custom-ID entry
-    // is still the placeholder, credentials live under the URL-derived ID.
-    let apiKey = this.settings.resolveApiKey(track.providerId);
-    if (apiKey === API_KEY_PLACEHOLDER)
-      apiKey = this.settings.resolveApiKey(ServerIds.fromUrl(track.serverUrl));
     const client = new ApiClient({
       baseUrl: track.serverUrl,
-      getApiKey: () => apiKey,
+      getApiKey: () =>
+        ServerIds.resolveKey(
+          (id) => this.settings.resolveApiKey(id),
+          track.serverUrl,
+          track.providerId,
+        ),
       getPollingInterval: () => this.settings.resolvePollingInterval(),
       getHeaders: () => track.headers,
     });
