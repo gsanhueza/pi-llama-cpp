@@ -2,6 +2,9 @@
 // polling interval default — avoids duplicating the value across modules.
 import { PollingIntervalSettingsItem } from "../settings/items/pollingInterval";
 
+/** Cache TTL as a fraction of the polling interval. */
+const CACHE_TTL_RATIO = 0.8;
+
 /**
  * Error thrown by the API client when the server rejects a request.
  */
@@ -38,8 +41,6 @@ export enum RequestPolicy {
 export interface ApiClientOptions {
   /** Base URL of the llama-server */
   baseUrl: string;
-  /** Fraction of polling interval used as cache TTL (default: 0.8). */
-  ttlRatio?: number;
   /** Resolves the API key for authentication at request time */
   getApiKey: () => string;
   /** Resolves extra headers at request time. */
@@ -85,11 +86,6 @@ export class ApiClient {
   /** Base URL of the llama-server */
   private get baseUrl(): string {
     return this.options.baseUrl;
-  }
-
-  /** Fraction of polling interval used as cache TTL */
-  private get ttlRatio(): number {
-    return this.options.ttlRatio ?? 0.8;
   }
 
   /** Resolves the API key for authentication at request time */
@@ -246,7 +242,7 @@ export class ApiClient {
     if (cached !== undefined) return cached;
 
     return this.dedupe(key, async () => {
-      const ttl = (await this.getPollingInterval()) * this.ttlRatio; // getter resolves default if unset
+      const ttl = (await this.getPollingInterval()) * CACHE_TTL_RATIO;
       const data = await fn();
       this.cacheSet(key, data, ttl);
       return data;
